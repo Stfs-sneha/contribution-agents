@@ -31,3 +31,14 @@ for (const width of [320, 375, 768, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+test("a shared link has a title, a text and a picture", async ({ page, request }) => {
+  await page.goto("/");
+  const meta = (name: string) => page.locator(`meta[property="og:${name}"]`).getAttribute("content");
+  expect(await meta("title")).toContain("GSoC 2027");
+  expect(await meta("description")).toContain("AI rules");
+  const picture = new URL((await meta("image"))!);
+  expect(picture.host).toBe("contribution-agents.vercel.app");
+  const answer = await request.get(picture.pathname + picture.search);
+  expect(answer.headers()["content-type"]).toContain("image/");
+});

@@ -6,9 +6,15 @@ import "./welcome.css";
 
 const grotesk = Familjen_Grotesk({ subsets: ["latin"] });
 
+const title = "Contribution Agents: open-source projects for GSoC 2027";
+const description = "Agents that match open-source organizations to your skills, read their AI rules and follow their maintainers.";
+
+// The card that LinkedIn and others show for a shared link. The picture is opengraph-image.png in this folder.
 export const metadata: Metadata = {
-  title: { absolute: "Contribution Agents: open-source projects for GSoC 2027" },
-  description: "Agents that match open-source organizations to your skills, read their AI rules and follow their maintainers.",
+  metadataBase: new URL("https://contribution-agents.vercel.app"),
+  title: { absolute: title },
+  description,
+  openGraph: { title, description, url: "/", siteName: "Contribution Agents", type: "website" },
 };
 
 /** What signed-out visitors see at "/". src/proxy.ts sends them here. */
