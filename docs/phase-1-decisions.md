@@ -2,8 +2,6 @@
 
 Decisions taken while building, in order. Each line gives the decision, the reason, and what it costs if it is wrong.
 
-- Setup: repo-local placeholder git identity — no git name/email is set on this PC and the user's email is private — commits show a placeholder author until changed
-- Setup: work on a branch in this folder, no separate worktree — new repo, nobody else working here, only 7.8 GB free — no isolation from the user's own edits
 - Task 1: app runs on port 3100 — port 3000 is used by another project's container on this PC — none
 - Task 1: unused Supabase services (studio, storage, realtime, analytics, mail) are off locally — under 10 GB free and the app does not use them — no local Studio screen
 - Task 1: config file is supabase/config.jsonc, not config.toml — the installed CLI 3.8.0 creates that — none

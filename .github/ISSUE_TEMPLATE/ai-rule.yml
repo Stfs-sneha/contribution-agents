@@ -1,0 +1,12 @@
+name: Correct an AI rule
+description: A project's AI rules changed, or were read wrongly
+body:
+  - type: input
+    attributes: { label: Project, placeholder: owner/repository }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Link to the rule }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: The exact sentence }
+    validations: { required: true }

@@ -2,10 +2,27 @@
   "name": "contribution-agents",
   "version": "0.1.0",
   "private": true,
+  "description": "Agents that match open-source projects to your skills, read their AI rules and follow their maintainers.",
+  "license": "MIT",
+  "homepage": "https://contribution-agents.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Stfs-sneha/contribution-agents.git"
+  },
+  "keywords": [
+    "open-source",
+    "gsoc",
+    "google-summer-of-code",
+    "ai-agents",
+    "nextjs",
+    "supabase",
+    "claude"
+  ],
   "scripts": {
     "dev": "next dev -p 3100",
     "build": "next build",
     "start": "next start -p 3100",
+    "setup:local": "node scripts/setup-local.mjs",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run tests/unit",

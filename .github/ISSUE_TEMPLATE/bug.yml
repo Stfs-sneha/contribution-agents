@@ -1,0 +1,14 @@
+name: Something is wrong
+description: Report a problem
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: What happened, and what did you expect? }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: How can we repeat it? }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Your system, description: "Operating system, browser and Node.js version" }
+  - type: markdown
+    attributes: { value: "Remove keys and email addresses before you post. Report security problems in the Security tab instead." }
