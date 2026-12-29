@@ -1,7 +1,7 @@
 import { localTime } from "./schedule.ts";
 
 // From Google's GSoC 2027 timeline. Every deadline is at 18:00 UTC.
-const DEADLINES = [
+export const DEADLINES = [
   { name: "GSoC organizations are announced", at: "2027-02-18T18:00:00Z" },
   { name: "GSoC applications open", at: "2027-03-15T18:00:00Z" },
   { name: "GSoC applications close", at: "2027-03-30T18:00:00Z" },

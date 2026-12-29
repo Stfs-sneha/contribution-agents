@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { signIn } from "./actions";
 
-const field = "mt-1 w-full rounded-md border border-neutral-400 bg-transparent px-3 py-2";
+
 
 export function SignInForm() {
   const [state, action, pending] = useActionState(signIn, {});
@@ -11,14 +11,14 @@ export function SignInForm() {
     <form action={action} className="space-y-4">
       <div>
         <label htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" autoComplete="username" required defaultValue={state.email} className={field} />
+        <input id="email" name="email" type="email" autoComplete="username" required defaultValue={state.email} className="field mt-1" />
       </div>
       <div>
         <label htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" autoComplete="current-password" required className={field} />
+        <input id="password" name="password" type="password" autoComplete="current-password" required className="field mt-1" />
       </div>
-      <p role="alert" className="text-red-700 dark:text-red-400">{state.error}</p>
-      <button type="submit" disabled={pending} className="w-full rounded-md bg-foreground px-4 py-2 text-background disabled:opacity-60">
+      <p role="alert" className="text-stop">{state.error}</p>
+      <button type="submit" disabled={pending} className="button button-main w-full">
         Sign in
       </button>
     </form>

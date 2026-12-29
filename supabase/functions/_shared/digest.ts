@@ -32,23 +32,27 @@ export function rankIssue(i: { health: number | null; match: number; ageDays: nu
   return 0.5 * (i.health ?? UNKNOWN_HEALTH) + 0.4 * i.match + 0.1 * Math.max(0, 100 - i.ageDays);
 }
 
-function findProblems({ jobs, repos, runs }: DigestData, now: Date): string[] {
-  const problems: string[] = [];
-  const recent = (r: RunRow) => now.getTime() - Date.parse(r.finished_at) <= STALE_HOURS * 3_600_000;
+const isRecent = (r: RunRow, now: Date) => now.getTime() - Date.parse(r.finished_at) <= STALE_HOURS * 3_600_000;
+
+/** Agents that should have finished a run by now but have not. */
+export function stoppedAgents({ repos, runs }: Pick<DigestData, "repos" | "runs">, now: Date): string[] {
   // Scout always has daily work. The others only once there is something for them to do.
   const expected = [
     { agent: "scout", name: "Scout", needed: true },
     { agent: "watcher", name: "Watcher", needed: repos.some((r) => r.followed) },
     { agent: "reporter", name: "Reporter", needed: runs.some((r) => r.agent === "reporter") },
   ];
-  for (const { agent, name, needed } of expected) {
-    if (needed && !runs.some((r) => r.agent === agent && r.ok && recent(r))) problems.push(`${name} has not finished a run in ${STALE_HOURS} hours`);
-  }
+  return expected.filter(({ agent, needed }) => needed && !runs.some((r) => r.agent === agent && r.ok && isRecent(r, now))).map((e) => e.name);
+}
+
+function findProblems(data: DigestData, now: Date): string[] {
+  const { jobs, repos, runs } = data;
+  const problems = stoppedAgents(data, now).map((name) => `${name} has not finished a run in ${STALE_HOURS} hours`);
   const failed = new Map<JobKind, number>();
   for (const { kind } of jobs) failed.set(kind, (failed.get(kind) ?? 0) + 1);
   for (const [kind, count] of failed) problems.push(`${JOB_TEXT[kind]} failed ${count === 1 ? "once" : `${count} times`}`);
   for (const r of repos) if (r.followed && r.status === "unavailable") problems.push(`${r.full_name} is no longer available on GitHub`);
-  if (runs.some((r) => recent(r) && r.detail === "AI limit reached")) problems.push(AI_LIMIT_PROBLEM);
+  if (runs.some((r) => isRecent(r, now) && r.detail === "AI limit reached")) problems.push(AI_LIMIT_PROBLEM);
   return problems;
 }
 
