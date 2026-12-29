@@ -104,9 +104,9 @@ async function score(repository: unknown, earlier: Record<string, number> = {}) 
 }
 const text = (h: Awaited<ReturnType<typeof score>>["health"], signal: string) => h!.reasons.find((r) => r.signal === signal)!.text;
 
-test("scoreRepo saves the score, languages and time", async () => {
+test("scoreRepo saves the score and languages, and leaves the last-checked time to Watcher", async () => {
   const { update, health } = await score(repoAnswer());
-  expect(update).toMatchObject({ status: "ok", languages: ["Go"], last_checked_at: NOW.toISOString() });
+  expect(update).toEqual({ status: "ok", languages: ["Go"] });
   expect(health!.score).toBe(100);
 });
 test("scoreRepo marks a missing repository as unavailable", async () => {

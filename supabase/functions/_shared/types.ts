@@ -1,7 +1,8 @@
 export type JobKind = "sync_orgs" | "expand_org" | "score_repo" | "check_policy" | "watch_repo" | "send_digest";
 export type Job = { id: number; kind: JobKind; payload: Record<string, unknown>; attempts: number };
 export type NewJob = { kind: JobKind; payload: Record<string, unknown>; dedupeKey: string };
-export type Handler = (job: Job) => Promise<void>;
+/** May return a short note for the run history, such as "AI limit reached". */
+export type Handler = (job: Job) => Promise<string | void>;
 
 export type QueueStore = {
   claim(): Promise<Job | null>;

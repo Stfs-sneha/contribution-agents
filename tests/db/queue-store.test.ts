@@ -47,6 +47,22 @@ test("a tick adds today's work once, runs it and records the run", async () => {
   expect(runs).toContainEqual({ agent: "watcher", ok: true, detail: null });
 });
 
+test("policy, events and AI cost are saved, and a correction survives", async () => {
+  const id = (await store.followedRepoIds())[0] ?? (await db.from("repositories").select("id").single()).data!.id;
+  await db.from("ai_policies").update({ override_label: "no_ai_content", override_url: "https://x.test" }).eq("repository_id", id);
+  await store.savePolicy(id, { label: "allowed", quote: "q", source_url: "https://x.test", content_hash: "h2" });
+  expect(await store.policy(id)).toEqual({ label: "allowed", quote: "q", source_url: "https://x.test", content_hash: "h2" });
+  expect((await db.from("ai_policies").select("override_label").single()).data!.override_label).toBe("no_ai_content");
+  expect(await store.policyLinks(id)).toEqual({ full_name: "org-a/repo", ai_policy_url: null, guidance_url: null });
+  const event = { repository_id: id, external_id: "same", kind: "merged", actor: "m", title: "t", url: "https://x.test", occurred_at: new Date().toISOString() };
+  await store.addEvents([event]);
+  await store.addEvents([event]);
+  expect((await db.from("activity_events").select("id").eq("external_id", "same")).data).toHaveLength(1);
+  await store.recordAiUsage({ purpose: "policy", input_tokens: 1, output_tokens: 1, cost_usd: 0.5 });
+  expect(await store.aiSpentSince(new Date(Date.now() - 60_000))).toBeCloseTo(0.51);
+  expect(await store.aiSpentSince(new Date(Date.now() + 60_000))).toBe(0);
+});
+
 test("finding a followed repository again keeps it followed", async () => {
   await db.from("repositories").insert({ full_name: "x/mine", origin: "manual", followed: true });
   const org = (await store.saveOrganizations([{

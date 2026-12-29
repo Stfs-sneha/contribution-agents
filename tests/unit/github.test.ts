@@ -35,7 +35,7 @@ describe("GitHubClient", () => {
   });
   test.each([403, 429])("waits for the reset time after HTTP %i with nothing left", async (status) => {
     const github = new GitHubClient("t", async () => reply({}, status, { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1800000000" }));
-    const error = await github.rest("/x").catch((e) => e);
+    const error = await github.rest("/x").catch((e: PostponeError) => e) as PostponeError;
     expect(error).toBeInstanceOf(PostponeError);
     expect(error.until).toEqual(new Date(1_800_000_000_000));
   });
@@ -49,7 +49,7 @@ describe("GitHubClient", () => {
     await expect(new GitHubClient("t", async () => reply({ data: null, errors: [{ message: "bad" }] })).graphql("query { a }", {})).rejects.toThrow("bad");
   });
   test("errors never contain the token", async () => {
-    const error = await new GitHubClient("secret-token", async () => reply({ message: "Bad credentials" }, 401)).rest("/x").catch((e) => e);
+    const error = await new GitHubClient("secret-token", async () => reply({ message: "Bad credentials" }, 401)).rest("/x").catch((e: Error) => e) as Error;
     expect(error.message).toContain("401");
     expect(error.message).not.toContain("secret-token");
   });

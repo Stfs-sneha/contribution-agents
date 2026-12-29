@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GsocOrg } from "./gsoc.ts";
 import type { Health } from "./health.ts";
+import type { PolicyLabel } from "./policy-rules.ts";
 import type { Job, NewJob, QueueStore } from "./types.ts";
 
 export type Profile = {
@@ -12,7 +13,13 @@ export type Profile = {
 };
 
 export type Repository = { id: number; full_name: string };
-export type RepositoryChange = { status: "ok" | "unavailable" | "archived"; languages?: string[]; last_checked_at: string };
+export type RepositoryChange = { status: "ok" | "unavailable" | "archived"; languages?: string[]; full_name?: string; last_checked_at?: string };
+
+export type SavedPolicy = { label: PolicyLabel; quote: string | null; source_url: string | null; content_hash: string | null };
+export type ActivityEvent = {
+  repository_id: number; external_id: string; kind: string; actor: string | null; title: string; url: string; occurred_at: string;
+};
+export type AiUsage = { purpose: string; input_tokens: number; output_tokens: number; cost_usd: number };
 
 /** Every database read and write the agents make. Uses the secret key, so it runs only on the server. */
 export type Store = QueueStore & {
@@ -27,6 +34,14 @@ export type Store = QueueStore & {
   repository(id: number): Promise<Repository | null>;
   updateRepository(id: number, change: RepositoryChange): Promise<void>;
   saveHealth(repositoryId: number, health: Health): Promise<void>;
+  policyLinks(repositoryId: number): Promise<{ full_name: string; ai_policy_url: string | null; guidance_url: string | null } | null>;
+  policy(repositoryId: number): Promise<SavedPolicy | null>;
+  /** Saves what was found and the time. Never touches the owner's own correction. */
+  savePolicy(repositoryId: number, policy: SavedPolicy): Promise<void>;
+  /** Adds events that are not saved yet. */
+  addEvents(events: ActivityEvent[]): Promise<void>;
+  aiSpentSince(from: Date): Promise<number>;
+  recordAiUsage(usage: AiUsage): Promise<void>;
 };
 
 function check<T>(result: { data: T; error: { message: string } | null }): T {
@@ -85,6 +100,27 @@ export function createStore(db: SupabaseClient): Store {
     async saveHealth(repository_id, health) {
       const row = { repository_id, score: health.score, reasons: health.reasons, checked_at: new Date().toISOString() };
       check(await db.from("health_scores").upsert(row, { onConflict: "repository_id" }));
+    },
+    async policyLinks(id) {
+      const row = check(await db.from("repositories").select("full_name, organizations(ai_policy_url, guidance_url)").eq("id", id).maybeSingle());
+      if (!row) return null;
+      const org = row.organizations as unknown as { ai_policy_url: string | null; guidance_url: string | null } | null;
+      return { full_name: row.full_name, ai_policy_url: org?.ai_policy_url ?? null, guidance_url: org?.guidance_url ?? null };
+    },
+    async policy(repositoryId) {
+      return check(await db.from("ai_policies").select("label, quote, source_url, content_hash").eq("repository_id", repositoryId).maybeSingle()) as SavedPolicy | null;
+    },
+    async savePolicy(repository_id, policy) {
+      check(await db.from("ai_policies").upsert({ repository_id, ...policy, checked_at: new Date().toISOString() }, { onConflict: "repository_id" }));
+    },
+    async addEvents(events) {
+      if (events.length) check(await db.from("activity_events").upsert(events, { onConflict: "external_id", ignoreDuplicates: true }));
+    },
+    async aiSpentSince(from) {
+      return Number(check(await db.rpc("ai_spent_since", { since: from.toISOString() })));
+    },
+    async recordAiUsage(usage) {
+      check(await db.from("ai_usage").insert(usage));
     },
   };
 }

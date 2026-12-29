@@ -150,8 +150,7 @@ export async function scoreRepo(deps: Deps, repositoryId: number): Promise<void>
     [`to${i}`, new Date(time - i * 7 * DAY).toISOString()],
   ]));
   const { repository } = await github.graphql<RepoAnswer>(REPO_QUERY, { owner, name, since, ...weeks });
-  const last_checked_at = now().toISOString();
-  if (!repository) return store.updateRepository(repositoryId, { status: "unavailable", last_checked_at });
+  if (!repository) return store.updateRepository(repositoryId, { status: "unavailable" });
 
   const closed = repository.pullRequests.nodes.filter((p) => p.closedAt >= since && !isBot(p.author));
   const merged = closed.filter((p) => p.mergedAt);
@@ -169,6 +168,6 @@ export async function scoreRepo(deps: Deps, repositoryId: number): Promise<void>
   };
   await store.saveHealth(repositoryId, healthScore(input));
   await store.updateRepository(repositoryId, {
-    status: repository.isArchived ? "archived" : "ok", languages: repository.languages.nodes.map((l) => l.name), last_checked_at,
+    status: repository.isArchived ? "archived" : "ok", languages: repository.languages.nodes.map((l) => l.name),
   });
 }
