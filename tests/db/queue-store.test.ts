@@ -76,6 +76,8 @@ test("issues, maintainers and replies are updated, not repeated", async () => {
   expect(await store.knownIssueNumbers(id)).toEqual([1]);
   await store.saveMaintainers(id, [{ login: "m", merges: 4 }, { login: "n", merges: 1 }]);
   expect((await store.maintainers(id)).sort()).toEqual(["m", "n"]);
+  await store.saveMaintainers(id, [{ login: "n", merges: 0 }]); // a quiet day must not reset the order
+  expect((await db.from("maintainers").select("merges").eq("login", "n").single()).data!.merges).toBe(1);
   await db.from("replies").update({ seen: true }).eq("external_id", "r1");
   await store.addReplies([{ repository_id: id, external_id: "r1", title: "t", url: "https://x.test", actor: "m", occurred_at: new Date().toISOString() }]);
   expect((await db.from("replies").select("seen")).data).toEqual([{ seen: true }]);
@@ -101,7 +103,8 @@ test("policy, events and AI cost are saved, and a correction survives", async ()
   await store.addEvents([event]);
   await store.addEvents([event]);
   expect((await db.from("activity_events").select("id").eq("external_id", "same")).data).toHaveLength(1);
-  await store.recordAiUsage({ purpose: "policy", input_tokens: 1, output_tokens: 1, cost_usd: 0.5 });
+  const usage = await store.recordAiUsage({ purpose: "policy", input_tokens: 9, output_tokens: 9, cost_usd: 4 });
+  await store.correctAiUsage(usage, { purpose: "policy", input_tokens: 1, output_tokens: 1, cost_usd: 0.5 });
   expect(await store.aiSpentSince(new Date(Date.now() - 60_000))).toBeCloseTo(0.51);
   expect(await store.aiSpentSince(new Date(Date.now() + 60_000))).toBe(0);
 });
@@ -117,4 +120,19 @@ test("finding a followed repository again keeps it followed", async () => {
   await store.saveHealth(ids[0], { score: 10, reasons: [] });
   await store.saveHealth(ids[0], { score: null, reasons: [] });
   expect((await db.from("health_scores").select("score").eq("repository_id", ids[0]).single()).data!.score).toBeNull();
+});
+
+test("the owner's own requests go before automatic work", async () => {
+  await db.from("jobs").delete().gte("id", 0);
+  await store.enqueue([{ kind: "score_repo", payload: {}, dedupeKey: "score_repo:1:week" }, { kind: "check_policy", payload: {}, dedupeKey: "request:check_policy:1" }]);
+  expect((await store.claim())!.kind).toBe("check_policy");
+});
+
+test("a found 2027 ideas page survives the daily organization update", async () => {
+  const row = { slug: "org-c", name: "C", years: [2026], match_score: 50, tech_tags: [], topic_tags: [], source_url: null, guidance_url: null, ai_policy_url: null, ideas_url: "https://x.test/2026" };
+  const [{ id }] = await store.saveOrganizations([row]);
+  await store.saveNextIdeas(id, "https://x.test/2027");
+  await store.saveOrganizations([row]);
+  expect(await store.organization(id)).toEqual({ id, source_url: null, ideas_url: "https://x.test/2026", years: [2026] });
+  expect((await db.from("organizations").select("next_ideas_url").eq("id", id).single()).data!.next_ideas_url).toBe("https://x.test/2027");
 });

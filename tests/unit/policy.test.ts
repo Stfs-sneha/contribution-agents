@@ -22,7 +22,7 @@ function setup(text: string, classifyPolicy: Ai["classifyPolicy"], start: SavedP
   });
   const classify = vi.fn(classifyPolicy);
   const deps = { store, github, fetchFn: fetch, now: () => new Date("2027-01-05T00:00:00Z"), ai: { classifyPolicy: classify } as unknown as Ai } as Deps & { ai: Ai };
-  return { run: () => checkPolicy(deps, 1), classify, events, saved: () => saved };
+  return { deps, run: () => checkPolicy(deps, 1), classify, events, saved: () => saved };
 }
 const finds: Ai["classifyPolicy"] = async () => [{ sourceIndex: 0, label: "disclose", quote: RULE }];
 
@@ -63,4 +63,35 @@ test("over the budget: keeps an old label, otherwise saves unclear, and says why
   const fresh = setup(RULE, over);
   expect(await fresh.run()).toBe("AI limit reached");
   expect(fresh.saved()).toMatchObject({ label: "unclear", content_hash: null });
+});
+
+function setupFiles(files: Record<string, string>) {
+  const names = Object.keys(files);
+  const base = setup("", async () => []);
+  const sent: string[][] = [];
+  const github = new GitHubClient("t", async (_u, init) => {
+    const { variables } = JSON.parse(String(init!.body));
+    const wanted = Object.entries(variables as Record<string, string>).filter(([k]) => /^f\d/.test(k));
+    return Response.json({ data: { repository: wanted.length
+      ? Object.fromEntries(wanted.map(([k, path]) => [k, { text: files[path.replace("HEAD:", "")], isTruncated: false }]))
+      : { root: { entries: names.map((name) => ({ name, type: "blob" })) }, github: null, docs: null } } });
+  });
+  const classifyPolicy: Ai["classifyPolicy"] = async (sources) => { sent.push(sources.map((s) => s.text)); return []; };
+  return { sent, run: () => checkPolicy({ ...base.deps, github, ai: { classifyPolicy } as unknown as Ai }, 1) };
+}
+test("an AI policy file is always read, whatever words it uses", async () => {
+  const { sent, run } = setupFiles({ "AI_POLICY.md": "Do not submit work made by robots." });
+  await run();
+  expect(sent).toEqual([["Do not submit work made by robots."]]);
+});
+test("when one document mentions AI, all of them are read together", async () => {
+  const files = { "CONTRIBUTING.md": "AI help is allowed.", "PULL_REQUEST_TEMPLATE.md": "I wrote every line by hand." };
+  const { sent, run } = setupFiles(files);
+  await run();
+  expect(sent[0].sort()).toEqual(Object.values(files).sort());
+});
+test.each(["No coding agents.", "Automated assistants are banned.", "KI ist verboten.", "L'IA est interdite.", "禁止使用人工智能", "ИИ запрещён"])("notices a rule in other words: %s", async (text) => {
+  const { sent, run } = setupFiles({ "CONTRIBUTING.md": text });
+  await run();
+  expect(sent).toHaveLength(1);
 });

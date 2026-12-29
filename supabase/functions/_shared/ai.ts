@@ -7,6 +7,7 @@ import type { Store } from "./store.ts";
 const MODEL = "claude-opus-5-6";
 const INPUT_USD = 4 / 1_000_000;
 const OUTPUT_USD = 20 / 1_000_000;
+const costOf = (input: number, output: number) => Number((input * INPUT_USD + output * OUTPUT_USD).toFixed(6));
 
 export class BudgetExceededError extends Error {
   constructor() {
@@ -52,12 +53,23 @@ export function createAi({ client, store, now }: { client: Anthropic; store: Sto
     const today = now();
     const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
     const [profile, spent] = await Promise.all([store.profile(), store.aiSpentSince(monthStart)]);
-    const worstCase = ((system.length + content.length) / 2) * INPUT_USD + maxTokens * OUTPUT_USD;
+    // Bytes, not characters: text in Chinese or Hindi uses more tokens per character.
+    const inputTokens = Math.ceil(new TextEncoder().encode(system + content).length / 2);
+    const worstCase = costOf(inputTokens, maxTokens);
     if (spent + worstCase > (profile?.ai_budget_usd ?? 0)) throw new BudgetExceededError();
 
-    const message = await client.messages.create({ model: MODEL, max_tokens: maxTokens, system, output_config: config, messages: [{ role: "user", content }] });
+    // Saved before the call and corrected after it: a call that is cut off may still be billed.
+    const usage = await store.recordAiUsage({ purpose, input_tokens: inputTokens, output_tokens: maxTokens, cost_usd: worstCase });
+    let message: Anthropic.Message;
+    try {
+      message = await client.messages.create({ model: MODEL, max_tokens: maxTokens, system, output_config: config, messages: [{ role: "user", content }] });
+    } catch (cause) {
+      const refused = typeof (cause as { status?: unknown } | null)?.status === "number";
+      if (refused) await store.correctAiUsage(usage, { purpose, input_tokens: 0, output_tokens: 0, cost_usd: 0 });
+      throw cause;
+    }
     const { input_tokens, output_tokens } = message.usage;
-    await store.recordAiUsage({ purpose, input_tokens, output_tokens, cost_usd: Number((input_tokens * INPUT_USD + output_tokens * OUTPUT_USD).toFixed(6)) });
+    await store.correctAiUsage(usage, { purpose, input_tokens, output_tokens, cost_usd: costOf(input_tokens, output_tokens) });
     if (message.stop_reason !== "end_turn") return null;
     return message.content.map((block) => (block.type === "text" ? block.text : "")).join("");
   }

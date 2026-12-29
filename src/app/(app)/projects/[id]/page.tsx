@@ -7,6 +7,7 @@ import { Section } from "@/components/Section";
 import { SubmitButton } from "@/components/SubmitButton";
 import { getProject, profileWithSkills } from "@/lib/queries";
 import { KIND_TEXT } from "../../../../../supabase/functions/_shared/email.ts";
+import { LABEL_TEXT } from "../../../../../supabase/functions/_shared/policy-rules.ts";
 import { checkRules, removeCorrection, setFollowed } from "../../actions";
 import { CorrectionForm } from "./correction-form";
 
@@ -32,10 +33,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold">{project.full_name}</h1>
           <p className="text-muted">{[org?.name, project.languages.join(", ")].filter(Boolean).join(" · ")}</p>
+          {project.gsoc.text && <p className={project.gsoc.is2027 ? "font-medium text-accent" : "text-muted"}>{project.gsoc.text}</p>}
           {project.status !== "ok" && <p className="font-medium text-stop">{project.status === "archived" ? "This project is archived and accepts no changes" : "This project is no longer available on GitHub"}</p>}
           <p className="mt-1 flex flex-wrap gap-x-4">
             <ExternalLink href={`https://github.com/${project.full_name}`}>Open on GitHub</ExternalLink>
-            {org?.ideas_url && <ExternalLink href={org.ideas_url}>GSoC ideas</ExternalLink>}
+            {org?.next_ideas_url && !org.years.includes(2027) && <ExternalLink href={org.next_ideas_url}>GSoC 2027 ideas</ExternalLink>}
+            {org?.ideas_url && <ExternalLink href={org.ideas_url}>{`GSoC ${org.years.length ? Math.max(...org.years) : ""} ideas`}</ExternalLink>}
             {org?.guidance_url && <ExternalLink href={org.guidance_url}>GSoC guidance</ExternalLink>}
           </p>
         </div>
@@ -49,7 +52,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <p>Set by you. {policy.override_url && <ExternalLink href={policy.override_url}>See your source</ExternalLink>}</p>
             <form action={removeCorrection.bind(null, project.id)}><SubmitButton>Remove correction</SubmitButton></form>
           </div>
-        ) : policy?.quote && (
+        ) : null}
+        {policy?.override_label && policy.override_label !== policy.label && <p className="mt-2 text-muted">The page itself says: {LABEL_TEXT[policy.label]}</p>}
+        {policy?.quote && (
           <blockquote className="mt-2 border-l-2 border-line pl-4">
             “{policy.quote}”
             {policy.source_url && <p className="text-sm"><ExternalLink href={policy.source_url}>Read the source</ExternalLink></p>}
@@ -88,7 +93,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <Section title="Maintainers" {...watched}>
           {maintainers.length === 0 ? <p className="text-muted">None found yet.</p> : (
             <ul className="space-y-1">
-              {maintainers.map((m) => <li key={m.login} className="flex justify-between gap-4"><ExternalLink href={`https://github.com/${m.login}`}>{m.login}</ExternalLink>{m.merges > 0 && <span className="text-sm text-muted">{m.merges} merged</span>}</li>)}
+              {maintainers.map((m) => <li key={m.login} className="flex justify-between gap-4"><ExternalLink href={`https://github.com/${m.login}`}>{m.login}</ExternalLink></li>)}
             </ul>
           )}
         </Section>

@@ -4,7 +4,12 @@ import { decidePolicy, LABEL_TEXT, type Finding, type Source } from "./policy-ru
 import { gatherSources } from "./policy-sources.ts";
 import type { SavedPolicy } from "./store.ts";
 
-const MENTIONS_AI = /\b(a\.?i\.?|genai|llms?|artificial intelligence|language models?|machine[- ]generated|generative|copilot|chatgpt|gpt|claude|gemini|cursor|codex)\b/i;
+const MENTIONS_AI = new RegExp([
+  "\\b(a\\.?i\\.?|genai|llms?|artificial intelligence|language models?|machine[- ]generated|generative|copilot|chatgpt|gpt|claude|gemini|cursor|codex)\\b",
+  "\\b(chatbots?|(automated|coding|code|virtual) (assistants?|agents?)|(automated|automatic|code[- ]generation) tools?|auto[- ]?generated)\\b",
+  "\\b(ki|ia|iag|intelligence artificielle|inteligencia artificial|inteligência artificial|künstliche[rn]? intelligenz)\\b", // German, French, Spanish, Portuguese
+  "(^|[^\\p{L}])(ии|нейросет)", "人工智能|人工知能|生成式|生成AI|大模型|인공지능", // Russian, Chinese, Japanese, Korean
+].join("|"), "iu");
 
 async function hashOf(sources: Source[]): Promise<string> {
   const bytes = new TextEncoder().encode(JSON.stringify(sources));
@@ -12,12 +17,15 @@ async function hashOf(sources: Source[]): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Asks the AI only about documents that mention AI at all. The indexes refer to the full list. */
+/**
+ * Asks the AI when any document mentions AI or exists to state the AI rules. Then it reads every document,
+ * so that a ban written in other words is not hidden behind a page that allows AI.
+ */
 async function findRules(ai: Ai, sources: Source[]): Promise<Finding[] | null> {
-  const relevant = sources.map((source, index) => ({ source, index })).filter(({ source }) => MENTIONS_AI.test(source.text));
-  if (relevant.length === 0) return [];
-  const findings = await ai.classifyPolicy(relevant.map((r) => r.source));
-  return findings?.map((f) => ({ ...f, sourceIndex: relevant[f.sourceIndex]?.index ?? -1 })) ?? null;
+  const filled = sources.map((source, index) => ({ source, index })).filter(({ source }) => source.text.trim() !== "");
+  if (!filled.some(({ source }) => source.aboutAi || MENTIONS_AI.test(source.text))) return [];
+  const findings = await ai.classifyPolicy(filled.map((r) => r.source));
+  return findings?.map((f) => ({ ...f, sourceIndex: filled[f.sourceIndex]?.index ?? -1 })) ?? null;
 }
 
 /** Works out a project's AI rules. Returns a note when the AI budget stopped it. */

@@ -55,7 +55,7 @@ const listed = (name: string, stars: number, extra = {}) => ({ full_name: `KubeV
 async function expand(source_url: string | null) {
   const save = vi.fn(async (_org: number, names: string[]) => names.map((_, i) => i + 1));
   const { deps, jobs } = setup({
-    store: { organization: async () => ({ id: 4, source_url }), saveGsocRepositories: save },
+    store: { organization: async () => ({ id: 4, source_url, ideas_url: null, years: [2026] }), saveGsocRepositories: save },
     github: () => json([listed("small", 1), listed("fork", 99, { fork: true }), listed("old", 98, { archived: true }), listed("quiet", 97, { pushed_at: daysAgo(91) }), listed("a", 5), listed("b", 7), listed("c", 6)]),
   });
   await expandOrg(deps, 4);
@@ -145,4 +145,32 @@ test("a young pull request without a reply is left out", async () => {
 test("a deleted author does not break the score", async () => {
   const nodes = ["a", "b", "c", "d"].map((l) => pr(l)).concat(pr("x", { author: null }) as never);
   expect((await score(repoAnswer({ pullRequests: { nodes }, defaultBranchRef: null }))).health!.score).not.toBeNull();
+});
+test("scoreRepo ignores merges by robots with ordinary accounts when timing replies", async () => {
+  const nodes = [ownWork, ...["a", "b", "c", "d", "e"].map((l) => pr(l, { mergedBy: person("k8s-ci-robot"), comments: { nodes: [] } }))];
+  expect(text((await score(repoAnswer({ pullRequests: { nodes } }))).health, "reply")).toContain("14 days or more");
+});
+
+async function lookAhead(org: Record<string, unknown>, pages: Record<string, string>) {
+  const saveNextIdeas = vi.fn();
+  const fetchFn = vi.fn(async (url: string) => (pages[url] ? new Response(pages[url], { headers: { "content-type": "text/html" } }) : new Response("", { status: 404 })));
+  const { deps } = setup({
+    store: { organization: async () => ({ id: 4, source_url: null, years: [2026], ideas_url: "https://x.test/2026/ideas", ...org }), saveNextIdeas } as unknown as Partial<Store>,
+    fetchFn: fetchFn as unknown as typeof fetch,
+  });
+  await expandOrg(deps, 4);
+  return { saved: saveNextIdeas.mock.calls, fetchFn };
+}
+const page = (words: string) => `<html><body>${words} ${"idea ".repeat(100)}</body></html>`;
+test("expandOrg finds an ideas page for GSoC 2027", async () => {
+  const { saved } = await lookAhead({}, { "https://x.test/2027/ideas": page("GSoC 2027 ideas") });
+  expect(saved).toEqual([[4, "https://x.test/2027/ideas"]]);
+});
+test.each([["a page that is missing", {}], ["a home page shown instead", { "https://x.test/2027/ideas": page("Welcome to our GSoC wiki") }]])("%s is not a 2027 page", async (_name, pages) => {
+  expect((await lookAhead({}, pages as Record<string, string>)).saved).toEqual([[4, null]]);
+});
+test.each([[{ years: [2026, 2027] }], [{ ideas_url: "https://x.test/ideas" }], [{ ideas_url: "https://x.test/issues?q=GSoC+2026" }], [{ ideas_url: null }]])("expandOrg does not look for a 2027 page for %j", async (change) => {
+  const { fetchFn, saved } = await lookAhead(change, {});
+  expect(fetchFn).not.toHaveBeenCalled();
+  expect(saved).toEqual([]);
 });

@@ -12,16 +12,16 @@ export class PostponeError extends Error {
   }
 }
 
-/** Works through waiting jobs one by one, starting none after the deadline. */
+/** Works through waiting jobs one by one, starting none after the deadline or the most jobs allowed. */
 export async function runQueue(
   store: QueueStore,
   handlers: Record<JobKind, Handler>,
-  opts: { deadlineMs: number; now: () => number },
+  opts: { deadlineMs: number; maxJobs?: number; now: () => number },
 ): Promise<{ done: number; failed: number }> {
   const stopAt = opts.now() + opts.deadlineMs;
   let done = 0;
   let failed = 0;
-  while (opts.now() < stopAt) {
+  for (let started = 0; opts.now() < stopAt && started < (opts.maxJobs ?? Infinity); started++) {
     const job = await store.claim();
     if (!job) break;
     try {

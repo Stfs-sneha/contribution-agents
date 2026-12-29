@@ -136,7 +136,8 @@ export const filesQuery = (count: number) => {
 };
 
 const EXTENSION = "(\\.(md|markdown|rst|txt|adoc))?$";
-const WANTED = [`^contributing${EXTENSION}`, `^agents\\.md$`, `^(ai|llm|genai)[-_ ]?(policy|usage|contributions?)${EXTENSION}`, `^pull_request_template${EXTENSION}`].map((p) => new RegExp(p, "i"));
+const AI_FILE = `^(ai|llm|genai)[-_ ]?(usage[-_ ]?)?(policy|usage|contributions?)${EXTENSION}`;
+const WANTED = [`^contributing${EXTENSION}`, `^agents\\.md$`, AI_FILE, `^pull_request_template${EXTENSION}`].map((p) => new RegExp(p, "i"));
 
 async function readRepositoryFiles({ github }: Deps, fullName: string): Promise<Source[]> {
   const [owner, name] = fullName.split("/");
@@ -151,8 +152,9 @@ async function readRepositoryFiles({ github }: Deps, fullName: string): Promise<
   return paths.map((path, i): Source => {
     const url = `https://github.com/${fullName}/blob/HEAD/${path.split("/").map(encodeURIComponent).join("/")}`;
     const blob = answer.repository[`f${i}`];
+    const about = new RegExp(AI_FILE, "i").test(path.split("/").at(-1)!) ? { aboutAi: true as const } : {};
     if (!blob) return { url, text: "", status: "absent" };
-    return blob.text === null ? { url, text: "", status: "unreadable" } : sized(url, blob.text, blob.isTruncated);
+    return { ...(blob.text === null ? { url, text: "", status: "unreadable" as const } : sized(url, blob.text, blob.isTruncated)), ...about };
   });
 }
 
@@ -162,7 +164,7 @@ export async function gatherSources(deps: Deps, repositoryId: number): Promise<S
   if (!links) return [];
   const addresses = [...new Set([links.ai_policy_url, links.guidance_url].filter((u) => u !== null))];
   const [pages, files] = await Promise.all([
-    Promise.all(addresses.map((address) => readPage(address, deps.fetchFn))),
+    Promise.all(addresses.map(async (address): Promise<Source> => ({ ...await readPage(address, deps.fetchFn), ...(address === links.ai_policy_url ? { aboutAi: true as const } : {}) }))),
     readRepositoryFiles(deps, links.full_name),
   ]);
   return [...pages, ...files];

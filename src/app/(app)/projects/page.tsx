@@ -16,7 +16,7 @@ const MATCHES = [[0, "Any"], [34, "Some skills"], [67, "Most skills"], [100, "Be
 function readFilters(params: Record<string, string | string[] | undefined>): Filters {
   const match = Number(params.match);
   const ai = String(params.ai ?? "");
-  return { match: match > 0 ? match : 0, ai: ai in LABEL_TEXT ? (ai as PolicyLabel) : "", followed: params.followed === "on" };
+  return { match: match > 0 ? match : 0, ai: ai in LABEL_TEXT ? (ai as PolicyLabel) : "", gsoc2027: params.gsoc === "2027", followed: params.followed === "on" };
 }
 
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -44,8 +44,12 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
               {Object.entries(LABEL_TEXT).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
             </select>
           </div>
+          <div>
+            <label htmlFor="gsoc" className="font-medium">GSoC</label>
+            <select id="gsoc" name="gsoc" defaultValue={filters.gsoc2027 ? "2027" : ""} className="field mt-1"><option value="">Any</option><option value="2027">GSoC 2027</option></select>
+          </div>
           <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="followed" defaultChecked={filters.followed} className="size-5 accent-accent" /> Followed only</label>
-          <button type="submit" className="button">Filter</button>
+          <button type="submit" className="button col-span-2">Filter</button>
         </form>
       </div>
       {projects.length === 0 ? (
@@ -58,6 +62,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                 <Link href={`/projects/${p.id}`} className="font-medium">{p.full_name}</Link>
                 <p className="text-sm text-muted">{[p.organizations?.name, p.languages.slice(0, 3).join(", "), p.status === "ok" ? "" : p.status === "archived" ? "Archived" : "No longer on GitHub"].filter(Boolean).join(" · ")}</p>
                 <p className="text-sm"><span className="mr-3">Match <strong className="tabular-nums">{p.match}</strong></span><HealthScore score={p.health_scores?.score ?? null} checked={p.health_scores !== null} /></p>
+                {p.gsoc.text && <p className={`text-sm ${p.gsoc.is2027 ? "font-medium text-accent" : "text-muted"}`}>{p.gsoc.text}</p>}
                 <p className="text-sm"><AiLabel label={p.label} /></p>
               </div>
               <form action={setFollowed.bind(null, p.id, !p.followed)}>

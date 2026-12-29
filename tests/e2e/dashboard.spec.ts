@@ -59,6 +59,7 @@ test.describe("signed in", () => {
       await expect(section(page, "AI rules")).toContainText("Please disclose any AI assistance.");
       await expect(section(page, "AI rules").getByRole("link", { name: "Read the source" })).toHaveAttribute("href", "https://github.com/alpha/a/CONTRIBUTING.md");
       await expect(section(page, "Maintainers")).toContainText("ann");
+      await expect(page.getByRole("link", { name: "GSoC 2027 ideas" })).toHaveAttribute("href", "https://example.test/2027");
       await expect(section(page, "Activity").getByRole("listitem")).toHaveCount(6);
       await expect(section(page, "Newcomer issues").getByRole("listitem")).toHaveCount(4);
       await expect(page.getByText(/^Updated /)).toHaveCount(5);
@@ -101,6 +102,10 @@ test.describe("signed in", () => {
     await expect(list.getByRole("listitem")).toHaveText([/beta\/tool/]);
     await page.goto("/projects?match=67");
     await expect(list.getByRole("listitem")).toHaveText([/alpha\//]);
+    await page.goto("/projects");
+    await page.getByLabel("GSoC").selectOption("2027");
+    await page.getByRole("button", { name: "Filter" }).click();
+    await expect(list.getByRole("listitem")).toHaveText([/Preparing for GSoC 2027/]);
     await page.goto("/projects?followed=on");
     await expect(list.getByRole("listitem")).toHaveText([/alpha\//]);
     await page.goto("/projects?ai=no_ai_at_all");
@@ -150,6 +155,7 @@ test.describe("signed in", () => {
     await rules.getByRole("button", { name: "Save correction" }).click();
     await expect(rules).toContainText("Set by you");
     await expect(rules).toContainText("No AI at all");
+    await expect(rules).toContainText("The page itself says: Unclear");
     await rules.getByRole("button", { name: "Remove correction" }).click();
     await expect(rules).not.toContainText("Set by you");
   });

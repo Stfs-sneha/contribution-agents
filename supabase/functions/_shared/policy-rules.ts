@@ -1,5 +1,5 @@
 export type PolicyLabel = "allowed" | "disclose" | "no_ai_content" | "no_ai_at_all" | "unclear";
-export type Source = { url: string; text: string; status: "ok" | "absent" | "unreadable" | "too_long" };
+export type Source = { url: string; text: string; status: "ok" | "absent" | "unreadable" | "too_long"; /** A page or file that exists to state the AI rules. */ aboutAi?: true };
 export type Finding = { sourceIndex: number; label: Exclude<PolicyLabel, "unclear">; quote: string };
 export type Decision = { label: PolicyLabel; quote: string | null; sourceUrl: string | null };
 

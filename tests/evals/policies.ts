@@ -1,7 +1,7 @@
 import type { PolicyLabel } from "../../supabase/functions/_shared/policy-rules.ts";
 
 /**
- * Real rules, read on 29 December 2026. Each expected label covers only the linked page.
+ * Real rules, read on 29 December 2026. The owner confirmed the expected labels on the same day. Each expected label covers only the linked page.
  * proof is a few words that must still be on the page: if they are gone, read the page and set the label again.
  * Pages without a rule have proof null.
  */

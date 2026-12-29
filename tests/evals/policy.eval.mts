@@ -15,6 +15,7 @@ const LIMIT_USD = 1;
 const paid = process.argv.includes("--paid");
 const flat = (text: string) => text.replace(/\s+/g, " ");
 let spent = 0;
+const reserved: number[] = [];
 
 async function inGroups<T, R>(items: T[], size: number, work: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = [];
@@ -27,11 +28,12 @@ async function run(client: Anthropic, { url }: PolicyCase, page: Response): Prom
   const saved: SavedPolicy[] = [];
   const store = {
     policy: async () => null,
-    policyLinks: async () => ({ full_name: "eval/eval", ai_policy_url: url, guidance_url: null }),
+    policyLinks: async () => ({ full_name: "eval/eval", ai_policy_url: null, guidance_url: url }),
     savePolicy: async (_id: number, policy: SavedPolicy) => { saved.push(policy); },
     profile: async () => ({ ai_budget_usd: LIMIT_USD }),
     aiSpentSince: async () => spent,
-    recordAiUsage: async ({ cost_usd }: { cost_usd: number }) => { spent += cost_usd; },
+    recordAiUsage: async ({ cost_usd }: { cost_usd: number }) => { spent += cost_usd; reserved.push(cost_usd); return reserved.length - 1; },
+    correctAiUsage: async (id: number, { cost_usd }: { cost_usd: number }) => { spent += cost_usd - reserved[id]; },
   } as unknown as Store;
   const github = { graphql: async () => ({ repository: null }) } as unknown as Deps["github"];
   const now = () => new Date();

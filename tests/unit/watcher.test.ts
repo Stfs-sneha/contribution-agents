@@ -29,6 +29,7 @@ async function watch(world: World, runs = 1) {
   const maintainers = new Map<string, number>((world.known ?? []).map((l) => [l, 1]));
   const changes: RepositoryChange[] = [];
   const asked: string[] = [];
+  const searches: string[] = [];
   const pageOf = (pages: unknown[][] = [[]], cursor: string | null) => {
     const i = Number(cursor ?? 0);
     return { nodes: pages[i] ?? [], pageInfo: { hasNextPage: i + 1 < pages.length, endCursor: String(i + 1) } };
@@ -37,6 +38,7 @@ async function watch(world: World, runs = 1) {
     const { query, variables } = JSON.parse(String(init!.body));
     const name = /query (\w+)/.exec(query)![1];
     asked.push(name);
+    if (name === "Mine") searches.push(variables.q);
     if (name === "Mine") return Response.json({ data: { search: { nodes: world.mine ?? [] } } });
     if (world.missing) return Response.json({ data: { repository: null }, errors: [{ type: "NOT_FOUND", message: "x" }] });
     const repository = name === "Pulls" ? { pullRequests: pageOf(world.pulls, variables.cursor) }
@@ -57,7 +59,7 @@ async function watch(world: World, runs = 1) {
   } as unknown as Store;
   let note: string | void = undefined;
   for (let i = 0; i < runs; i++) note = await watchRepo({ store, github, fetchFn: fetch, now: () => NOW } as Deps, 1);
-  return { events: [...events.values()], replies: [...replies.values()], issues, maintainers, changes, note, asked };
+  return { events: [...events.values()], replies: [...replies.values()], issues, maintainers, changes, note, asked, searches };
 }
 const kinds = (list: ActivityEvent[]) => list.map((e) => e.kind).sort();
 
@@ -140,4 +142,13 @@ test("a busy repository stops after 3 pages and says so", async () => {
 test("importance puts rule changes first and labels last", () => {
   const order = ["policy_changed", "release", "merged", "review", "issue_reply", "labelled"];
   expect([...order].reverse().sort((a, b) => importance(b) - importance(a))).toEqual(order);
+});
+test("merge robots with ordinary accounts are not maintainers, and reviewers still are", async () => {
+  const reviews = { nodes: [remark("ann", 1, { authorAssociation: "MEMBER" })] };
+  const { maintainers } = await watch({ pulls: [[{ ...mergedBy("kubevirt-bot"), reviews }, mergedBy("k8s-ci-robot"), mergedBy("bors"), mergedBy("bob")]] });
+  expect([...maintainers.keys()].sort()).toEqual(["ann", "bob"]);
+});
+test("replies are also found on work that was just closed", async () => {
+  const { searches } = await watch({ username: "me", last: daysAgo(1) });
+  expect(searches).toEqual(["repo:o/r author:me updated:>=2027-01-04T00:00:00Z sort:updated-desc"]);
 });

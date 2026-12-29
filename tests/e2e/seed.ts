@@ -9,7 +9,7 @@ export async function seedDashboard(): Promise<{ alpha: number; beta: number }> 
   await Promise.all(["repositories", "organizations", "jobs", "agent_runs"].map(async (t) => ok({ ...(await db.from(t).delete().gte("id", 0).select("id")) })));
   await db.from("profile").update({ skills: ["python"], github_username: "me", time_zone: "Asia/Kolkata" }).eq("email", OWNER.email);
   await db.from("jobs").delete().gte("id", 0);
-  const org = ok(await db.from("organizations").insert({ slug: "alpha", name: "Alpha Foundation", years: [2025, 2026], tech_tags: ["python"], match_score: 100, ideas_url: "https://example.test/ideas" }).select("id").single());
+  const org = ok(await db.from("organizations").insert({ slug: "alpha", name: "Alpha Foundation", years: [2025, 2026], tech_tags: ["python"], match_score: 100, ideas_url: "https://example.test/ideas", next_ideas_url: "https://example.test/2027" }).select("id").single());
   const [alpha, beta] = (ok(await db.from("repositories").insert([
     { full_name: "alpha/a-very-long-repository-name-that-must-wrap-on-a-phone", organization_id: org.id, origin: "gsoc", followed: true, languages: ["Python"], last_checked_at: ago(3) },
     { full_name: "beta/tool", origin: "gsoc", followed: false, languages: ["C"] },

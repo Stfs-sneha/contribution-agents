@@ -1,11 +1,11 @@
 import type { Deps } from "./deps.ts";
 import { parseGitHubUrl } from "./github.ts";
-import { fetchOrganizations, type GsocOrg } from "./gsoc.ts";
+import { canLookAhead, fetchOrganizations, findNextIdeas, NEXT_YEAR, type GsocOrg } from "./gsoc.ts";
 import { healthScore, type HealthInput } from "./health.ts";
 import { matchScore } from "./match.ts";
 import { isBot, isTrusted, type Person } from "./people.ts";
 
-const GSOC_YEARS = [2025, 2026, 2027];
+const GSOC_YEARS = [NEXT_YEAR - 2, NEXT_YEAR - 1, NEXT_YEAR];
 const BEST_MATCHES = 30;
 const REPOS_PER_ORG = 3;
 const DAY = 86_400_000;
@@ -47,8 +47,11 @@ export async function syncOrgs({ store, fetchFn, now }: Deps): Promise<void> {
 type ListedRepo = { full_name: string; fork: boolean; archived: boolean; pushed_at: string | null; stargazers_count: number };
 
 /** Finds an organization's main repositories and asks for their scores. */
-export async function expandOrg({ store, github, now }: Deps, organizationId: number): Promise<void> {
+export async function expandOrg({ store, github, fetchFn, now }: Deps, organizationId: number): Promise<void> {
   const org = await store.organization(organizationId);
+  if (org && !org.years.includes(NEXT_YEAR) && canLookAhead(org.ideas_url)) {
+    await store.saveNextIdeas(organizationId, await findNextIdeas(org.ideas_url, fetchFn));
+  }
   const target = org?.source_url ? parseGitHubUrl(org.source_url) : null;
   if (!target) return;
   let names: string[];

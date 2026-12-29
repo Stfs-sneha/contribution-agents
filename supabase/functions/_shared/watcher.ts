@@ -78,23 +78,22 @@ async function readPages<T extends { updatedAt: string }>(next: (cursor: string 
   return { items, cut: true };
 }
 
-/** People who merged in the last 90 days. If only bots merge, the project's own reviewers. */
+/** People who merged in the last 90 days, with how often, and the project's own reviewers. */
 function findMaintainers(pulls: Pull[], since: string): Map<string, number> {
   const found = new Map<string, number>();
   for (const p of pulls) {
     if (p.mergedAt && p.mergedAt >= since && p.mergedBy && !isBot(p.mergedBy)) found.set(p.mergedBy.login, (found.get(p.mergedBy.login) ?? 0) + 1);
   }
-  if (found.size) return found;
   for (const r of pulls.flatMap((p) => p.reviews.nodes)) {
-    if (r.author && !isBot(r.author) && isTrusted(r.authorAssociation) && (r.createdAt ?? "") >= since) found.set(r.author.login, 0);
+    if (r.author && !isBot(r.author) && isTrusted(r.authorAssociation) && (r.createdAt ?? "") >= since && !found.has(r.author.login)) found.set(r.author.login, 0);
   }
   return found;
 }
 
-/** Replies by other people on your open issues and pull requests. */
+/** Replies by other people on your issues and pull requests, also on ones that were just closed. */
 async function findReplies({ github }: Deps, repositoryId: number, fullName: string, username: string, since: string): Promise<Reply[]> {
   if (!/^[a-z\d-]+$/i.test(username)) return [];
-  const { search } = await github.graphql<{ search: { nodes: Thread[] } }>(MINE_QUERY, { q: `repo:${fullName} author:${username} is:open` });
+  const { search } = await github.graphql<{ search: { nodes: Thread[] } }>(MINE_QUERY, { q: `repo:${fullName} author:${username} updated:>=${since.replace(/\.\d+Z$/, "Z")} sort:updated-desc` });
   return search.nodes.flatMap((thread) => [...thread.comments.nodes, ...(thread.reviews?.nodes ?? [])]
     .filter((r) => r.author && !isBot(r.author) && r.author.login.toLowerCase() !== username.toLowerCase() && r.createdAt && r.createdAt >= since)
     .map((r) => ({ repository_id: repositoryId, external_id: r.id, title: thread.title, url: r.url, actor: r.author!.login, occurred_at: r.createdAt! })));

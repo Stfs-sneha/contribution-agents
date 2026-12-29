@@ -40,6 +40,9 @@ describe("healthScore", () => {
     expect(result.score).toBeNull();
     expect(result.reasons[0].text).toContain("This project may merge outside GitHub");
   });
+  test.each([[98, 1, 13], [20, 0, 6]])("%i closed with %i merged and %i active weeks probably merges elsewhere", (closed, merged, activeWeeks) => {
+    expect(healthScore({ ...perfect, closedPrs: [...many(merged, { merged: true }), ...many(closed - merged, { merged: false })], activeWeeks }).score).toBeNull();
+  });
   test("a quiet project that merges nothing gets a low score", () => {
     expect(healthScore({ archived: false, closedPrs: many(20, { merged: false }), replyHours: [null], firstTimeMerged: 0, issues: [{ handled: false }], activeWeeks: 1 }).score).toBe(1);
   });

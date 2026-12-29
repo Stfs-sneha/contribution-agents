@@ -43,6 +43,11 @@ describe("runQueue", () => {
     await run(store, async () => { t += 100_001; }, () => t);
     expect(log).toEqual([["finish", 1]]);
   });
+  test("stops after the most jobs allowed for one run", async () => {
+    const { store, log } = memoryStore([job(1), job(2), job(3)]);
+    expect(await runQueue(store, handle(async () => {}), { deadlineMs: 100_000, maxJobs: 2, now: () => NOW })).toEqual({ done: 2, failed: 0 });
+    expect(log).toHaveLength(2);
+  });
   test("cuts long errors to 500 characters", async () => {
     const { store, log } = memoryStore([job(1)]);
     await run(store, async () => { throw new Error("x".repeat(900)); });

@@ -34,7 +34,8 @@ export type Store = QueueStore & {
   followedRepoIds(): Promise<number[]>;
   recordRun(agent: string, ok: boolean, detail: string | null): Promise<void>;
   saveOrganizations(rows: (GsocOrg & { years: number[]; match_score: number })[]): Promise<{ id: number; slug: string }[]>;
-  organization(id: number): Promise<{ id: number; source_url: string | null } | null>;
+  organization(id: number): Promise<{ id: number; source_url: string | null; ideas_url: string | null; years: number[] } | null>;
+  saveNextIdeas(organizationId: number, url: string | null): Promise<void>;
   /** Adds repositories without changing whether they are followed. Returns their ids in the same order. */
   saveGsocRepositories(organizationId: number, fullNames: string[]): Promise<number[]>;
   repository(id: number): Promise<Repository | null>;
@@ -57,7 +58,9 @@ export type Store = QueueStore & {
   digestData(since: Date): Promise<DigestData>;
   saveDigest(row: { local_date: string; sent_at: string; used_ai: boolean }): Promise<void>;
   aiSpentSince(from: Date): Promise<number>;
-  recordAiUsage(usage: AiUsage): Promise<void>;
+  /** Saves what a call may cost and returns its id, so that it can be corrected. */
+  recordAiUsage(usage: AiUsage): Promise<number>;
+  correctAiUsage(id: number, usage: AiUsage): Promise<void>;
 };
 
 function check<T>(result: { data: T; error: { message: string } | null }): T {
@@ -100,7 +103,10 @@ export function createStore(db: SupabaseClient): Store {
       return check(await db.from("organizations").upsert(rows, { onConflict: "slug" }).select("id, slug")) as { id: number; slug: string }[];
     },
     async organization(id) {
-      return check(await db.from("organizations").select("id, source_url").eq("id", id).maybeSingle());
+      return check(await db.from("organizations").select("id, source_url, ideas_url, years").eq("id", id).maybeSingle());
+    },
+    async saveNextIdeas(id, next_ideas_url) {
+      check(await db.from("organizations").update({ next_ideas_url }).eq("id", id));
     },
     async saveGsocRepositories(organizationId, fullNames) {
       const rows = fullNames.map((full_name) => ({ full_name, organization_id: organizationId, origin: "gsoc" }));
@@ -145,7 +151,8 @@ export function createStore(db: SupabaseClient): Store {
       return rows.map((r) => r.login);
     },
     async saveMaintainers(repository_id, rows) {
-      if (rows.length) check(await db.from("maintainers").upsert(rows.map((r) => ({ repository_id, ...r })), { onConflict: "repository_id,login" }));
+      // Later checks read only a short time, so their counts must not replace the first 90-day count.
+      if (rows.length) check(await db.from("maintainers").upsert(rows.map((r) => ({ repository_id, ...r })), { onConflict: "repository_id,login", ignoreDuplicates: true }));
     },
     async knownIssueNumbers(repositoryId) {
       const rows = check(await db.from("issues").select("number").eq("repository_id", repositoryId)) as { number: number }[];
@@ -199,7 +206,10 @@ export function createStore(db: SupabaseClient): Store {
       return Number(check(await db.rpc("ai_spent_since", { since: from.toISOString() })));
     },
     async recordAiUsage(usage) {
-      check(await db.from("ai_usage").insert(usage));
+      return (check(await db.from("ai_usage").insert(usage).select("id").single()) as { id: number }).id;
+    },
+    async correctAiUsage(id, usage) {
+      check(await db.from("ai_usage").update(usage).eq("id", id));
     },
   };
 }

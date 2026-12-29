@@ -15,6 +15,9 @@ export type Health = { score: number | null; reasons: HealthReason[] };
 const FAST_REPLY_HOURS = 24;
 const NO_REPLY_HOURS = 14 * 24;
 const WEEKS = 13;
+// Below this share of merged pull requests, a project that keeps changing probably merges elsewhere.
+const FEW_MERGED = 0.1;
+const QUIET_WEEKS = 3;
 const NEWCOMER_POINTS = [0, 7, 14, 20];
 
 function median(values: number[]): number {
@@ -31,7 +34,7 @@ export function healthScore(input: HealthInput): Health {
   if (input.archived) return only(0, "This project is archived and accepts no changes");
   if (closedPrs.length < 5) return only(null, `Not enough data: only ${closedPrs.length} pull requests were closed in 90 days`);
   const merged = closedPrs.filter((p) => p.merged).length;
-  if (merged === 0 && activeWeeks > WEEKS / 2) {
+  if (merged / closedPrs.length < FEW_MERGED && activeWeeks > QUIET_WEEKS) {
     return only(null, "This project may merge outside GitHub, so its pull requests cannot be scored");
   }
 
