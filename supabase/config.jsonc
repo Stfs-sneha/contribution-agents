@@ -456,6 +456,10 @@
     }
   },
 
+  "functions": {
+    // The function checks the secret key itself.
+    "tick": { "verify_jwt": false, "import_map": "./functions/tick/deno.json" }
+  },
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.
