@@ -58,27 +58,37 @@ export const TABLES = [
   "issues", "replies", "jobs", "agent_runs", "ai_usage", "digests",
 ] as const;
 
-/** Empties the local tables and adds one row to each. */
+let users: Promise<[string, string]> | undefined;
+
+/** Empties the local tables and adds one row to each. Requests that do not depend on each other go out together. */
 export async function resetAndSeed(): Promise<{ repoId: number }> {
   const db = admin();
   const ok = <T extends { error: unknown }>(r: T): T => { if (r.error) throw r.error; return r; };
-  for (const table of [...TABLES].reverse()) ok(await db.from(table).delete().gte("id", 0));
-  const ownerId = await ensureUser(OWNER);
-  await ensureUser(STRANGER);
-  ok(await db.from("profile").insert({ user_id: ownerId, email: OWNER.email, skills: ["python"] }));
-  const org = ok(await db.from("organizations").insert({ slug: "org-a", name: "Org A", years: [2026] }).select("id").single());
+  const add = async (table: string, row: object) => void ok(await db.from(table).insert(row));
+  // Deleting a repository also deletes its scores, policy, maintainers, events, issues and replies.
+  const roots = ["profile", "repositories", "organizations", "jobs", "agent_runs", "ai_usage", "digests"];
+  await Promise.all(roots.map(async (table) => ok(await db.from(table).delete().gte("id", 0))));
+  users ??= Promise.all([ensureUser(OWNER), ensureUser(STRANGER)]);
+  const [ownerId] = await users;
+  const now = new Date().toISOString();
+  const url = "https://example.test";
+  const [org] = await Promise.all([
+    db.from("organizations").insert({ slug: "org-a", name: "Org A", years: [2026] }).select("id").single().then(ok),
+    add("profile", { user_id: ownerId, email: OWNER.email, skills: ["python"] }),
+    add("jobs", { kind: "sync_orgs", dedupe_key: "seed" }),
+    add("agent_runs", { agent: "scout", ok: true, finished_at: now }),
+    add("ai_usage", { purpose: "policy", input_tokens: 1, output_tokens: 1, cost_usd: 0.01 }),
+    add("digests", { local_date: "2027-01-01", sent_at: now, used_ai: false }),
+  ]);
   const repo = ok(await db.from("repositories").insert({ full_name: "org-a/repo", organization_id: org.data!.id, origin: "gsoc" }).select("id").single());
   const repository_id = repo.data!.id as number;
-  const now = new Date().toISOString();
-  ok(await db.from("health_scores").insert({ repository_id, score: 80, reasons: [], checked_at: now }));
-  ok(await db.from("ai_policies").insert({ repository_id, label: "disclose", quote: "q", source_url: "https://example.test", content_hash: "h", checked_at: now }));
-  ok(await db.from("maintainers").insert({ repository_id, login: "m", merges: 1 }));
-  ok(await db.from("activity_events").insert({ repository_id, external_id: "e1", kind: "merged", actor: "m", title: "t", url: "https://example.test", occurred_at: now }));
-  ok(await db.from("issues").insert({ repository_id, number: 1, title: "t", url: "https://example.test", updated_at: now }));
-  ok(await db.from("replies").insert({ repository_id, external_id: "r1", title: "t", url: "https://example.test", actor: "m", occurred_at: now }));
-  ok(await db.from("jobs").insert({ kind: "sync_orgs", dedupe_key: "seed" }));
-  ok(await db.from("agent_runs").insert({ agent: "scout", ok: true, finished_at: now }));
-  ok(await db.from("ai_usage").insert({ purpose: "policy", input_tokens: 1, output_tokens: 1, cost_usd: 0.01 }));
-  ok(await db.from("digests").insert({ local_date: "2027-01-01", sent_at: now, used_ai: false }));
+  await Promise.all([
+    add("health_scores", { repository_id, score: 80, reasons: [], checked_at: now }),
+    add("ai_policies", { repository_id, label: "disclose", quote: "q", source_url: url, content_hash: "h", checked_at: now }),
+    add("maintainers", { repository_id, login: "m", merges: 1 }),
+    add("activity_events", { repository_id, external_id: "e1", kind: "merged", actor: "m", title: "t", url, occurred_at: now }),
+    add("issues", { repository_id, number: 1, title: "t", url, updated_at: now }),
+    add("replies", { repository_id, external_id: "r1", title: "t", url, actor: "m", occurred_at: now }),
+  ]);
   return { repoId: repository_id };
 }
