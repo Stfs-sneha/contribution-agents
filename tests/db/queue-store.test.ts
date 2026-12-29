@@ -47,6 +47,28 @@ test("a tick adds today's work once, runs it and records the run", async () => {
   expect(runs).toContainEqual({ agent: "watcher", ok: true, detail: null });
 });
 
+test("issues, maintainers and replies are updated, not repeated", async () => {
+  const id = (await db.from("repositories").select("id").single()).data!.id;
+  const issue = { number: 1, title: "new title", url: "https://x.test", labels: ["help wanted"], open: false, assigned: true, has_open_pr: false, updated_at: new Date().toISOString() };
+  await store.saveIssues(id, [issue]);
+  expect((await db.from("issues").select("title, open")).data).toEqual([{ title: "new title", open: false }]);
+  expect(await store.knownIssueNumbers(id)).toEqual([1]);
+  await store.saveMaintainers(id, [{ login: "m", merges: 4 }, { login: "n", merges: 1 }]);
+  expect((await store.maintainers(id)).sort()).toEqual(["m", "n"]);
+  await db.from("replies").update({ seen: true }).eq("external_id", "r1");
+  await store.addReplies([{ repository_id: id, external_id: "r1", title: "t", url: "https://x.test", actor: "m", occurred_at: new Date().toISOString() }]);
+  expect((await db.from("replies").select("seen")).data).toEqual([{ seen: true }]);
+});
+
+test("renaming to a name that is already listed keeps both", async () => {
+  const id = (await db.from("repositories").select("id").single()).data!.id;
+  await db.from("repositories").insert({ full_name: "x/taken", origin: "manual" });
+  await store.updateRepository(id, { status: "archived", full_name: "x/taken" });
+  expect((await db.from("repositories").select("full_name, status").eq("id", id).single()).data).toEqual({ full_name: "org-a/repo", status: "archived" });
+  await store.updateRepository(id, { status: "ok", full_name: "x/free" });
+  expect((await store.repository(id))!.full_name).toBe("x/free");
+});
+
 test("policy, events and AI cost are saved, and a correction survives", async () => {
   const id = (await store.followedRepoIds())[0] ?? (await db.from("repositories").select("id").single()).data!.id;
   await db.from("ai_policies").update({ override_label: "no_ai_content", override_url: "https://x.test" }).eq("repository_id", id);
@@ -69,7 +91,7 @@ test("finding a followed repository again keeps it followed", async () => {
     slug: "org-b", name: "B", years: [2026], match_score: 50, tech_tags: [], topic_tags: [], source_url: null, guidance_url: null, ai_policy_url: null, ideas_url: null,
   }]))[0];
   const ids = await store.saveGsocRepositories(org.id, ["x/new", "x/mine"]);
-  expect(await store.repository(ids[0])).toEqual({ id: ids[0], full_name: "x/new" });
+  expect(await store.repository(ids[0])).toEqual({ id: ids[0], full_name: "x/new", last_checked_at: null });
   expect((await db.from("repositories").select("followed, organization_id").eq("id", ids[1]).single()).data).toEqual({ followed: true, organization_id: org.id });
   await store.saveHealth(ids[0], { score: 10, reasons: [] });
   await store.saveHealth(ids[0], { score: null, reasons: [] });

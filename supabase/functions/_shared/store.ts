@@ -12,13 +12,17 @@ export type Profile = {
   ai_budget_usd: number;
 };
 
-export type Repository = { id: number; full_name: string };
+export type Repository = { id: number; full_name: string; last_checked_at: string | null };
 export type RepositoryChange = { status: "ok" | "unavailable" | "archived"; languages?: string[]; full_name?: string; last_checked_at?: string };
 
 export type SavedPolicy = { label: PolicyLabel; quote: string | null; source_url: string | null; content_hash: string | null };
 export type ActivityEvent = {
   repository_id: number; external_id: string; kind: string; actor: string | null; title: string; url: string; occurred_at: string;
 };
+export type IssueRow = {
+  number: number; title: string; url: string; labels: string[]; open: boolean; assigned: boolean; has_open_pr: boolean; updated_at: string;
+};
+export type Reply = { repository_id: number; external_id: string; title: string; url: string; actor: string; occurred_at: string };
 export type AiUsage = { purpose: string; input_tokens: number; output_tokens: number; cost_usd: number };
 
 /** Every database read and write the agents make. Uses the secret key, so it runs only on the server. */
@@ -40,6 +44,11 @@ export type Store = QueueStore & {
   savePolicy(repositoryId: number, policy: SavedPolicy): Promise<void>;
   /** Adds events that are not saved yet. */
   addEvents(events: ActivityEvent[]): Promise<void>;
+  addReplies(replies: Reply[]): Promise<void>;
+  maintainers(repositoryId: number): Promise<string[]>;
+  saveMaintainers(repositoryId: number, rows: { login: string; merges: number }[]): Promise<void>;
+  knownIssueNumbers(repositoryId: number): Promise<number[]>;
+  saveIssues(repositoryId: number, issues: IssueRow[]): Promise<void>;
   aiSpentSince(from: Date): Promise<number>;
   recordAiUsage(usage: AiUsage): Promise<void>;
 };
@@ -88,14 +97,19 @@ export function createStore(db: SupabaseClient): Store {
     },
     async saveGsocRepositories(organizationId, fullNames) {
       const rows = fullNames.map((full_name) => ({ full_name, organization_id: organizationId, origin: "gsoc" }));
-      const saved = check(await db.from("repositories").upsert(rows, { onConflict: "full_name" }).select("id, full_name")) as Repository[];
+      const saved = check(await db.from("repositories").upsert(rows, { onConflict: "full_name" }).select("id, full_name")) as Pick<Repository, "id" | "full_name">[];
       return fullNames.map((name) => saved.find((r) => r.full_name === name)!.id);
     },
     async repository(id) {
-      return check(await db.from("repositories").select("id, full_name").eq("id", id).maybeSingle());
+      return check(await db.from("repositories").select("id, full_name, last_checked_at").eq("id", id).maybeSingle());
     },
     async updateRepository(id, change) {
-      check(await db.from("repositories").update(change).eq("id", id));
+      const { full_name, ...rest } = change;
+      check(await db.from("repositories").update(rest).eq("id", id));
+      if (!full_name) return;
+      const { error } = await db.from("repositories").update({ full_name }).eq("id", id);
+      // 23505: the new name is already listed as its own row. Keep both rather than lose history.
+      if (error && error.code !== "23505") throw new Error(`Database: ${error.message}`);
     },
     async saveHealth(repository_id, health) {
       const row = { repository_id, score: health.score, reasons: health.reasons, checked_at: new Date().toISOString() };
@@ -115,6 +129,23 @@ export function createStore(db: SupabaseClient): Store {
     },
     async addEvents(events) {
       if (events.length) check(await db.from("activity_events").upsert(events, { onConflict: "external_id", ignoreDuplicates: true }));
+    },
+    async addReplies(replies) {
+      if (replies.length) check(await db.from("replies").upsert(replies, { onConflict: "external_id", ignoreDuplicates: true }));
+    },
+    async maintainers(repositoryId) {
+      const rows = check(await db.from("maintainers").select("login").eq("repository_id", repositoryId)) as { login: string }[];
+      return rows.map((r) => r.login);
+    },
+    async saveMaintainers(repository_id, rows) {
+      if (rows.length) check(await db.from("maintainers").upsert(rows.map((r) => ({ repository_id, ...r })), { onConflict: "repository_id,login" }));
+    },
+    async knownIssueNumbers(repositoryId) {
+      const rows = check(await db.from("issues").select("number").eq("repository_id", repositoryId)) as { number: number }[];
+      return rows.map((r) => r.number);
+    },
+    async saveIssues(repository_id, issues) {
+      if (issues.length) check(await db.from("issues").upsert(issues.map((i) => ({ repository_id, ...i })), { onConflict: "repository_id,number" }));
     },
     async aiSpentSince(from) {
       return Number(check(await db.rpc("ai_spent_since", { since: from.toISOString() })));

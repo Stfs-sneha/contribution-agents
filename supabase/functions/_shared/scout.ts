@@ -3,6 +3,7 @@ import { parseGitHubUrl } from "./github.ts";
 import { fetchOrganizations, type GsocOrg } from "./gsoc.ts";
 import { healthScore, type HealthInput } from "./health.ts";
 import { matchScore } from "./match.ts";
+import { isBot, isTrusted, type Person } from "./people.ts";
 
 const GSOC_YEARS = [2025, 2026, 2027];
 const BEST_MATCHES = 30;
@@ -68,7 +69,6 @@ export async function expandOrg({ store, github, now }: Deps, organizationId: nu
   await store.enqueue(ids.map((repositoryId) => ({ kind: "score_repo" as const, payload: { repositoryId }, dedupeKey: `score_repo:${repositoryId}:week:${week}` })));
 }
 
-type Person = { login: string; __typename: string } | null;
 type Remark = { createdAt: string | null; authorAssociation: string; author: Person };
 type PullRequest = {
   createdAt: string; closedAt: string; mergedAt: string | null; authorAssociation: string; author: Person; mergedBy: Person;
@@ -114,10 +114,8 @@ export const newcomerQuery = (count: number) =>
   `query(${Array.from({ length: count }, (_, i) => `$q${i}: String!`).join(", ")}) { ${
     Array.from({ length: count }, (_, i) => `a${i}: search(query: $q${i}, type: ISSUE, first: 1) { issueCount }`).join(" ")} }`;
 
-const MAINTAINER = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
-const isBot = (p: Person) => p?.__typename === "Bot" || /\[bot\]$/.test(p?.login ?? "");
 const isMaintainerRemark = (r: Remark, author: Person) =>
-  MAINTAINER.has(r.authorAssociation) && !isBot(r.author) && r.author !== null && r.author.login !== author?.login;
+  isTrusted(r.authorAssociation) && !isBot(r.author) && r.author !== null && r.author.login !== author?.login;
 
 /** Hours to the first maintainer reply. undefined means it is too early to tell. */
 function replyTime(pr: PullRequest, now: number): number | null | undefined {
@@ -129,7 +127,7 @@ function replyTime(pr: PullRequest, now: number): number | null | undefined {
 }
 
 async function countNewcomers({ github }: Deps, fullName: string, merged: PullRequest[], since: string): Promise<number> {
-  const authors = [...new Set(merged.filter((p) => p.author && !MAINTAINER.has(p.authorAssociation)).map((p) => p.author!.login))]
+  const authors = [...new Set(merged.filter((p) => p.author && !isTrusted(p.authorAssociation)).map((p) => p.author!.login))]
     .filter((login) => /^[\w-]+$/.test(login)).slice(0, MAX_NEWCOMER_CHECKS);
   if (authors.length === 0) return 0;
   const variables = Object.fromEntries(authors.map((login, i) => [`q${i}`, `repo:${fullName} is:pr is:merged author:${login} merged:<${since.slice(0, 10)}`]));
@@ -155,7 +153,7 @@ export async function scoreRepo(deps: Deps, repositoryId: number): Promise<void>
   const closed = repository.pullRequests.nodes.filter((p) => p.closedAt >= since && !isBot(p.author));
   const merged = closed.filter((p) => p.mergedAt);
   // A maintainer's own pull requests say nothing about how outsiders are treated.
-  const fromOutside = closed.filter((p) => !MAINTAINER.has(p.authorAssociation));
+  const fromOutside = closed.filter((p) => !isTrusted(p.authorAssociation));
   const input: HealthInput = {
     archived: repository.isArchived,
     closedPrs: closed.map((p) => ({ merged: p.mergedAt !== null })),

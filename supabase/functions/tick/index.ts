@@ -9,6 +9,7 @@ import { expandOrg, scoreRepo, syncOrgs } from "../_shared/scout.ts";
 import { createStore } from "../_shared/store.ts";
 import { runTick } from "../_shared/tick.ts";
 import type { Handler, Job, JobKind } from "../_shared/types.ts";
+import { watchRepo } from "../_shared/watcher.ts";
 
 const notBuilt: Handler = (job) => Promise.reject(new Error(`${job.kind} is not built yet`));
 
@@ -32,7 +33,7 @@ const handler = {
       expand_org: (job) => expandOrg(deps, idFrom(job, "organizationId")),
       score_repo: (job) => scoreRepo(deps, idFrom(job, "repositoryId")),
       check_policy: (job) => checkPolicy({ ...deps, ai }, idFrom(job, "repositoryId")),
-      watch_repo: notBuilt, send_digest: notBuilt,
+      watch_repo: (job) => watchRepo(deps, idFrom(job, "repositoryId")), send_digest: notBuilt,
     };
     return Response.json(await runTick(store, handlers));
   }),

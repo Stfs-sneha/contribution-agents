@@ -1,10 +1,12 @@
 import { beforeAll, expect, test, vi } from "vitest";
-import { localEnv, resetAndSeed } from "./helpers";
+import { admin, localEnv, resetAndSeed } from "./helpers";
 
 let call: (headers: Record<string, string>) => Promise<Response>;
 
 beforeAll(async () => {
   await resetAndSeed();
+  // Without a profile there is no work, so this test never contacts GitHub or Google.
+  await admin().from("profile").delete().gte("id", 0);
   const env = localEnv();
   vi.stubEnv("SUPABASE_URL", env.url);
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", env.publishable);
@@ -22,5 +24,5 @@ test("the function refuses callers without the secret key", async () => {
 test("the function runs for the secret key", async () => {
   const response = await call({ apikey: localEnv().secret });
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ done: expect.any(Number), failed: expect.any(Number) });
+  expect(await response.json()).toEqual({ done: 0, failed: 0 });
 });
