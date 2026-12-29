@@ -1,0 +1,84 @@
+/* The public landing page. Deep green for the contribution graph, sun yellow for Summer of Code. */
+.welcome {
+  --ground: #0d3b31;
+  --words: #f4f7ee;
+  --soft: #b9d3c8;
+  --sun: #f8c93e;
+  --ink: #0b2a23;
+  --edge: clamp(1.25rem, 5vw, 5rem);
+  color-scheme: dark;
+  position: relative;
+  background: var(--ground);
+  color: var(--words);
+  font-size: 1.125rem;
+}
+.welcome :focus-visible { outline-color: currentColor; }
+.welcome h1, .welcome h2 { font-weight: 500; letter-spacing: -0.03em; line-height: 1.02; text-wrap: balance; overflow-wrap: normal; }
+.welcome h1 { font-size: clamp(2.5rem, 5.6vw, 5.25rem); }
+.welcome h2 { font-size: clamp(2.125rem, 4.2vw, 3.75rem); }
+
+.welcome-story { position: relative; }
+.welcome-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+.welcome-drawn { position: absolute; left: 50%; bottom: 8%; width: 86%; max-width: 72rem; translate: -50% 0; }
+.welcome-tip { position: absolute; top: 0; left: 0; max-width: 18rem; border-radius: 0.25rem; background: var(--words); color: var(--ink); padding: 0.25rem 0.625rem; font-size: 0.9375rem; pointer-events: none; }
+
+.welcome-chapters { position: relative; margin-top: -100svh; pointer-events: none; }
+.welcome-chapters > section { height: 100svh; padding: 6.5rem var(--edge) 2rem; display: flex; flex-direction: column; gap: 1.25rem; }
+.welcome-chapters > section > * { max-width: 27rem; }
+.welcome-chapters > section > :not(.welcome-hero > *) { pointer-events: auto; }
+.welcome-chapters p { color: var(--soft); }
+.welcome-chapters button { pointer-events: auto; }
+.welcome-chapters > .welcome-hero > h1 { max-width: 15ch; }
+.welcome-chapters > .welcome-hero > .welcome-lead { max-width: 33rem; text-wrap: pretty; }
+.welcome-chapters > .welcome-hero > .welcome-pick { max-width: 40rem; }
+.welcome-pick { display: grid; gap: 0.75rem; }
+
+.welcome-dates { display: grid; gap: 0.875rem; }
+.welcome-dates dt { color: var(--sun); font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.015em; }
+
+.welcome-bar { position: absolute; z-index: 1; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 1.25rem var(--edge); }
+
+.welcome-button, .welcome-chip { display: inline-flex; align-items: center; min-height: 2.75rem; border-radius: 0.375rem; padding: 0 1.125rem; cursor: pointer; transition: background-color 150ms, color 150ms, transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.welcome-button { background: var(--sun); color: var(--ink); font-weight: 500; }
+.welcome-button:hover { background: var(--words); text-decoration: none; transform: translateY(-1px); }
+.welcome-chip { background: #1a5546; color: var(--words); }
+.welcome-chip:hover { background: #236a58; transform: translateY(-1px); }
+.welcome-chip[aria-pressed="true"] { background: var(--sun); color: var(--ink); font-weight: 500; }
+.welcome-button:active, .welcome-chip:active { transform: translateY(1px) scale(0.985); }
+
+.welcome-close { min-height: 100svh; background: var(--sun); color: var(--ink); padding: 6.5rem var(--edge) 2rem; display: flex; flex-direction: column; gap: 3rem; }
+.welcome-close h2 { font-size: clamp(2.75rem, 8.4vw, 8rem); line-height: 0.96; }
+.welcome-close-foot { display: grid; gap: 1rem; max-width: 34rem; justify-items: start; font-size: 1.25rem; }
+.welcome-close .welcome-button { background: var(--ink); color: var(--words); margin-top: 0.5rem; }
+.welcome-close .welcome-button:hover { background: var(--ground); }
+.welcome-close footer { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 2rem; font-size: 1rem; }
+.welcome-close footer svg path:last-child { fill: var(--ink); }
+
+@media (max-aspect-ratio: 95/100) {
+  .welcome { font-size: 1.0625rem; }
+  .welcome-chapters > section { padding-top: 5.5rem; gap: 1rem; }
+  .welcome-drawn { bottom: 18%; }
+}
+
+@media (max-width: 599px) {
+  .welcome { font-size: 1rem; }
+  .welcome h1 { font-size: clamp(1.75rem, 9.2vw, 2.75rem); }
+  .welcome h2 { font-size: clamp(1.75rem, 8.4vw, 2.5rem); }
+  .welcome-chapters > section { gap: 0.875rem; }
+  .welcome-chip { padding: 0 0.8125rem; }
+  .welcome-dates { gap: 0.625rem; }
+  .welcome-dates dt { font-size: 1.25rem; }
+}
+
+@media (min-aspect-ratio: 95/100) and (max-height: 820px) {
+  .welcome h1 { font-size: clamp(2.25rem, 7.4vh, 4rem); }
+  .welcome-chapters > .welcome-hero > h1 { max-width: 26ch; }
+  .welcome-chapters > section { padding-top: 5.5rem; gap: 1rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-hero > * { animation: welcome-in 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .welcome-hero > :nth-child(2) { animation-delay: 90ms; }
+  .welcome-hero > :nth-child(3) { animation-delay: 170ms; }
+}
+@keyframes welcome-in { from { opacity: 0; transform: translateY(1.5rem); } }

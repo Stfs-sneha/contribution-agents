@@ -56,3 +56,10 @@ Changed after the final review: the Task 3 rule about merging outside GitHub and
 - The check that policy links are public looks at the name, not at the address it leads to.
 - Skills saved while Scout is already refreshing are used the next day.
 - On the first day, Scout needs about an hour or more for its long list.
+
+## Landing page
+
+- Signed-out visitors see `/welcome` at the address `/` (rewritten in `src/proxy.ts`). All other pages still send them to `/login`.
+- The 3D field shows 183 blocks: one per GSoC 2026 organization, and in the last part one per day from 29 October 2026 to results day, 29 April 2027. `src/app/welcome/orgs.json` is a fixed copy of the public list.
+- In the Policy and Watcher parts the colors and heights only explain the idea. They are not real results for real organizations, so names are not shown there.
+- Without 3D support the field is drawn flat. With reduced motion nothing moves.

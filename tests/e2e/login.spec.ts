@@ -9,7 +9,7 @@ async function signIn(page: Page, user: { email: string; password: string }) {
 }
 
 test("a signed-out visitor is sent to the login page", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/projects");
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
 });
@@ -19,8 +19,10 @@ test("the owner reaches the dashboard and can sign out", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
-  await page.goto("/");
+  await page.goto("/settings");
   await expect(page).toHaveURL(/\/login/);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Today" })).toHaveCount(0);
 });
 
 test("another account signs in but sees no data", async ({ page }) => {
