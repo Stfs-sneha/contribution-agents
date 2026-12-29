@@ -63,3 +63,11 @@ Changed after the final review: the Task 3 rule about merging outside GitHub and
 - The 3D field shows 183 blocks: one per GSoC 2026 organization, and in the last part one per day from 29 October 2026 to results day, 29 April 2027. `src/app/welcome/orgs.json` is a fixed copy of the public list.
 - In the Policy and Watcher parts the colors and heights only explain the idea. They are not real results for real organizations, so names are not shown there.
 - Without 3D support the field is drawn flat. With reduced motion nothing moves.
+
+## Waitlist
+
+- The form on the landing page stores an email, a main skill and the time of joining in `public.waitlist` (migration 0006). App sign-ups stay closed.
+- Visitors can only call `join_waitlist`. Nobody can read the list with a public key, signed in or not. The owner reads it in the Supabase dashboard, under Table Editor.
+- Joining twice gives the same answer, so the form does not tell who is on the list.
+- Spam protection: a hidden field, a limit of 300 new entries an hour and 20,000 in total. Addresses are not confirmed by email, so some may be mistyped or belong to someone else.
+- The skills are in `src/app/welcome/skills.ts` and in the table's check. Change both together.
