@@ -46,3 +46,16 @@ test("a tick adds today's work once, runs it and records the run", async () => {
   expect(runs).toContainEqual({ agent: "scout", ok: false, detail: "score_repo: boom" });
   expect(runs).toContainEqual({ agent: "watcher", ok: true, detail: null });
 });
+
+test("finding a followed repository again keeps it followed", async () => {
+  await db.from("repositories").insert({ full_name: "x/mine", origin: "manual", followed: true });
+  const org = (await store.saveOrganizations([{
+    slug: "org-b", name: "B", years: [2026], match_score: 50, tech_tags: [], topic_tags: [], source_url: null, guidance_url: null, ai_policy_url: null, ideas_url: null,
+  }]))[0];
+  const ids = await store.saveGsocRepositories(org.id, ["x/new", "x/mine"]);
+  expect(await store.repository(ids[0])).toEqual({ id: ids[0], full_name: "x/new" });
+  expect((await db.from("repositories").select("followed, organization_id").eq("id", ids[1]).single()).data).toEqual({ followed: true, organization_id: org.id });
+  await store.saveHealth(ids[0], { score: 10, reasons: [] });
+  await store.saveHealth(ids[0], { score: null, reasons: [] });
+  expect((await db.from("health_scores").select("score").eq("repository_id", ids[0]).single()).data!.score).toBeNull();
+});

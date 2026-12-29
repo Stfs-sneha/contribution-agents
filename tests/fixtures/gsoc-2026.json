@@ -1,0 +1,82 @@
+[
+ {
+  "slug": "typelevel",
+  "name": "Typelevel",
+  "tech_tags": [
+   "linux",
+   "node.js",
+   "jvm",
+   "scala",
+   "wasm"
+  ],
+  "topic_tags": [
+   "web",
+   "functional programming",
+   "cloud",
+   "AI/ML",
+   "cats"
+  ],
+  "source_code": "https://github.com/typelevel",
+  "contributor_guidance_url": "https://typelevel.org/gsoc/ai.html",
+  "ai_policy_url": "https://typelevel.org/projects/contributing-guide.html",
+  "ideas_link": "https://typelevel.org/gsoc/ideas.html"
+ },
+ {
+  "slug": "st-jude-childrens-research-hospital-ai",
+  "name": "St. Jude Children's Research Hospital",
+  "tech_tags": [
+   "python",
+   "rust",
+   "simd",
+   "WDL"
+  ],
+  "topic_tags": [
+   "programming languages",
+   "genomics",
+   "developer tools",
+   "cloud"
+  ],
+  "source_code": "https://github.com/stjude-rust-labs",
+  "contributor_guidance_url": "https://gist.github.com/claymcleod/ee8e62831a4975cba2032d888bb52080",
+  "ai_policy_url": null,
+  "ideas_link": "https://gist.github.com/claymcleod/ee8e62831a4975cba2032d888bb52080"
+ },
+ {
+  "slug": "gemini-cli",
+  "name": "Gemini CLI",
+  "tech_tags": [
+   "typescript",
+   "GenAI",
+   "MCP",
+   "Software Agent",
+   "A2A"
+  ],
+  "topic_tags": [
+   "developer tools",
+   "GenAI"
+  ],
+  "source_code": "https://github.com/google-gemini/gemini-cli/",
+  "contributor_guidance_url": "https://github.com/google-gemini/gemini-cli/blob/main/CONTRIBUTING.md",
+  "ai_policy_url": null,
+  "ideas_link": "https://docs.google.com/document/d/1iaMZliqwUn-ACyZAbgzdXmDiQZ7l5gp8UQIIY2BnPO8/edit?usp=sharing"
+ },
+ {
+  "slug": "python-software-foundation",
+  "name": "Python Software Foundation",
+  "tech_tags": [
+   "python",
+   "javascript"
+  ],
+  "topic_tags": [
+   "security",
+   "visualization",
+   "compiler",
+   "modeling",
+   "Backup"
+  ],
+  "source_code": "https://python-gsoc.org/ideas.html",
+  "contributor_guidance_url": "https://python-gsoc.org/index.html#gettingstarted",
+  "ai_policy_url": null,
+  "ideas_link": "https://python-gsoc.org/ideas.html"
+ }
+]
