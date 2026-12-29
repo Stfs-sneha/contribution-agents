@@ -1,18 +1,10 @@
 import { BudgetExceededError, type Ai } from "./ai.ts";
 import type { Deps } from "./deps.ts";
-import { decidePolicy, type Finding, type PolicyLabel, type Source } from "./policy-rules.ts";
+import { decidePolicy, LABEL_TEXT, type Finding, type Source } from "./policy-rules.ts";
 import { gatherSources } from "./policy-sources.ts";
 import type { SavedPolicy } from "./store.ts";
 
 const MENTIONS_AI = /\b(a\.?i\.?|genai|llms?|artificial intelligence|language models?|machine[- ]generated|generative|copilot|chatgpt|gpt|claude|gemini|cursor|codex)\b/i;
-
-export const LABEL_TEXT: Record<PolicyLabel, string> = {
-  allowed: "AI help is allowed",
-  disclose: "AI help is allowed if you disclose it",
-  no_ai_content: "No AI-written content",
-  no_ai_at_all: "No AI at all",
-  unclear: "Unclear",
-};
 
 async function hashOf(sources: Source[]): Promise<string> {
   const bytes = new TextEncoder().encode(JSON.stringify(sources));

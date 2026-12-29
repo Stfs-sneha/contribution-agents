@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DigestData, EventRow, OpenIssue, ReplyRow, RunRow } from "./digest.ts";
 import type { GsocOrg } from "./gsoc.ts";
 import type { Health } from "./health.ts";
-import type { PolicyLabel } from "./policy-rules.ts";
+import { matchScore } from "./match.ts";
+import { effectiveLabel, type PolicyLabel } from "./policy-rules.ts";
 import type { Job, NewJob, QueueStore } from "./types.ts";
 
 export type Profile = {
@@ -49,6 +51,11 @@ export type Store = QueueStore & {
   saveMaintainers(repositoryId: number, rows: { login: string; merges: number }[]): Promise<void>;
   knownIssueNumbers(repositoryId: number): Promise<number[]>;
   saveIssues(repositoryId: number, issues: IssueRow[]): Promise<void>;
+  digestSent(localDate: string): Promise<boolean>;
+  lastDigestAt(): Promise<Date | null>;
+  /** Everything for the email and the Today page. Events count from when they were found, so none is skipped. */
+  digestData(since: Date): Promise<DigestData>;
+  saveDigest(row: { local_date: string; sent_at: string; used_ai: boolean }): Promise<void>;
   aiSpentSince(from: Date): Promise<number>;
   recordAiUsage(usage: AiUsage): Promise<void>;
 };
@@ -146,6 +153,47 @@ export function createStore(db: SupabaseClient): Store {
     },
     async saveIssues(repository_id, issues) {
       if (issues.length) check(await db.from("issues").upsert(issues.map((i) => ({ repository_id, ...i })), { onConflict: "repository_id,number" }));
+    },
+    async digestSent(localDate) {
+      return check(await db.from("digests").select("id").eq("local_date", localDate).maybeSingle()) !== null;
+    },
+    async lastDigestAt() {
+      const row = check(await db.from("digests").select("sent_at").not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1).maybeSingle());
+      return row ? new Date(row.sent_at) : null;
+    },
+    async digestData(since) {
+      const from = since.toISOString();
+      const recently = new Date(Date.now() - 3 * 86_400_000).toISOString();
+      const [profile, repos, replies, events, issues, jobs, runs] = await Promise.all([
+        db.from("profile").select("skills").maybeSingle().then(check),
+        db.from("repositories").select("id, full_name, followed, status, languages, organizations(match_score), health_scores(score), ai_policies(label, override_label)").eq("followed", true).then(check),
+        db.from("replies").select("title, url, actor, occurred_at, repositories(full_name)").eq("seen", false).order("occurred_at", { ascending: false }).limit(20).then(check),
+        db.from("activity_events").select("kind, actor, title, url, occurred_at, repositories!inner(full_name, followed)").eq("repositories.followed", true).gt("created_at", from).order("occurred_at", { ascending: false }).limit(500).then(check),
+        db.from("issues").select("repository_id, title, url, open, assigned, has_open_pr, updated_at, repositories!inner(followed)").eq("repositories.followed", true).eq("open", true).eq("assigned", false).eq("has_open_pr", false).order("updated_at", { ascending: false }).limit(500).then(check),
+        db.from("jobs").select("kind").eq("state", "failed").gt("run_after", from).then(check),
+        db.from("agent_runs").select("agent, ok, detail, finished_at").gt("finished_at", recently).order("finished_at", { ascending: false }).then(check),
+      ]);
+      type Related = { full_name: string };
+      const named = <T extends { repositories: unknown }>({ repositories, ...row }: T) => ({ ...row, repo: (repositories as Related).full_name });
+      return {
+        repos: repos!.map((r) => {
+          const org = r.organizations as unknown as { match_score: number | null } | null;
+          const health = r.health_scores as unknown as { score: number | null } | null;
+          const policy = r.ai_policies as unknown as { label: PolicyLabel; override_label: PolicyLabel | null } | null;
+          return {
+            id: r.id, full_name: r.full_name, followed: r.followed, status: r.status, health: health?.score ?? null,
+            match: Math.max(org?.match_score ?? 0, matchScore(profile?.skills ?? [], r.languages)), label: policy ? effectiveLabel(policy) : null,
+          };
+        }),
+        replies: replies!.map(named) as ReplyRow[],
+        events: events!.map(named) as EventRow[],
+        issues: issues as unknown as OpenIssue[],
+        jobs: jobs as DigestData["jobs"],
+        runs: runs as RunRow[],
+      };
+    },
+    async saveDigest(row) {
+      check(await db.from("digests").upsert(row, { onConflict: "local_date" }));
     },
     async aiSpentSince(from) {
       return Number(check(await db.rpc("ai_spent_since", { since: from.toISOString() })));

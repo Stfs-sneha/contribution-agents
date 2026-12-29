@@ -47,6 +47,27 @@ test("a tick adds today's work once, runs it and records the run", async () => {
   expect(runs).toContainEqual({ agent: "watcher", ok: true, detail: null });
 });
 
+test("the email's data comes from followed projects and unseen replies only", async () => {
+  const before = await store.digestData(new Date(0));
+  expect(before).toMatchObject({ repos: [], events: [], issues: [], replies: [{ repo: "org-a/repo", title: "t" }] });
+  await db.from("repositories").update({ followed: true }).eq("full_name", "org-a/repo");
+  await db.from("replies").update({ seen: true }).eq("external_id", "r1");
+  await db.from("organizations").update({ match_score: 70 }).eq("slug", "org-a");
+  const after = await store.digestData(new Date(0));
+  expect(after.repos).toEqual([{ id: expect.any(Number), full_name: "org-a/repo", followed: true, status: "ok", health: 80, match: 70, label: "disclose" }]);
+  expect(after.events).toEqual([expect.objectContaining({ repo: "org-a/repo", kind: "merged" })]);
+  expect(after.issues).toHaveLength(1);
+  expect(after.replies).toEqual([]);
+  expect((await store.digestData(new Date(Date.now() + 60_000))).events).toEqual([]);
+});
+
+test("remembers which days were sent", async () => {
+  expect(await store.digestSent("2027-01-05")).toBe(false);
+  await store.saveDigest({ local_date: "2027-01-05", sent_at: "2027-01-05T03:00:00.000Z", used_ai: false });
+  expect(await store.digestSent("2027-01-05")).toBe(true);
+  expect((await store.lastDigestAt())!.toISOString()).toBe("2027-01-05T03:00:00.000Z");
+});
+
 test("issues, maintainers and replies are updated, not repeated", async () => {
   const id = (await db.from("repositories").select("id").single()).data!.id;
   const issue = { number: 1, title: "new title", url: "https://x.test", labels: ["help wanted"], open: false, assigned: true, has_open_pr: false, updated_at: new Date().toISOString() };

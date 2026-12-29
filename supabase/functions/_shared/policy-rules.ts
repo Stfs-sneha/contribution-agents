@@ -3,6 +3,14 @@ export type Source = { url: string; text: string; status: "ok" | "absent" | "unr
 export type Finding = { sourceIndex: number; label: Exclude<PolicyLabel, "unclear">; quote: string };
 export type Decision = { label: PolicyLabel; quote: string | null; sourceUrl: string | null };
 
+export const LABEL_TEXT: Record<PolicyLabel, string> = {
+  allowed: "AI help is allowed",
+  disclose: "AI help is allowed if you disclose it",
+  no_ai_content: "No AI-written content",
+  no_ai_at_all: "No AI at all",
+  unclear: "Unclear",
+};
+
 const STRICTNESS: Record<Finding["label"], number> = { allowed: 0, disclose: 1, no_ai_content: 2, no_ai_at_all: 3 };
 const UNCLEAR: Decision = { label: "unclear", quote: null, sourceUrl: null };
 const collapse = (text: string) => text.replace(/\s+/g, " ").trim();
