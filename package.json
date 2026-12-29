@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run tests/unit",
     "test:db": "vitest run tests/db --no-file-parallelism",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "eval:policy": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local tests/evals/policy.eval.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
