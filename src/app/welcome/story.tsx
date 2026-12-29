@@ -46,7 +46,8 @@ export function Story() {
       label.textContent = at === 4 ? dayText(block) : orgs.names[block]!;
       label.style.transform = `translate(${Math.min(x + 14, area.width - label.offsetWidth - 8)}px, ${Math.max(8, y - 40)}px)`;
     }
-    const sizes = new ResizeObserver(() => { field.current?.resize(); onScroll(); });
+    const wordsEnd = () => texts.map((el) => (el.lastElementChild as HTMLElement).offsetTop - el.offsetTop + (el.lastElementChild as HTMLElement).offsetHeight);
+    const sizes = new ResizeObserver(() => { field.current?.resize(wordsEnd()); onScroll(); });
 
     import("./scene").then(({ createScene }) => {
       if (stopped) return;
@@ -82,7 +83,7 @@ export function Story() {
       </div>
       <div className="welcome-chapters">
         <section data-chapter className="welcome-hero">
-          <h1>Agents that find open-source projects for GSoC 2027</h1>
+          <h1>Agents that find <span className="whitespace-nowrap">open-source</span> projects for GSoC 2027</h1>
           <p className="welcome-lead">They match organizations to your skills, read each project&apos;s rules on AI, and email you what its maintainers did.</p>
           <div className="welcome-pick">
             <div role="group" aria-label="Show GSoC 2026 organizations by skill" className="flex flex-wrap gap-2">
