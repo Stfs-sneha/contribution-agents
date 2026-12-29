@@ -49,6 +49,22 @@ describe("what the owner may change", () => {
   });
 });
 
+describe("changing skills", () => {
+  test("asks Scout for new matches, but only when they really change", async () => {
+    const db = admin();
+    const waiting = async () => (await db.from("jobs").select("id").eq("kind", "sync_orgs").eq("state", "queued").neq("dedupe_key", "seed")).data!.length;
+    await db.from("jobs").delete().gte("id", 0);
+    await owner.from("profile").update({ skills: ["rust"] }).eq("email", OWNER.email);
+    expect(await waiting()).toBe(1);
+    await owner.from("profile").update({ skills: ["rust"], level: "advanced" }).eq("email", OWNER.email);
+    await owner.from("profile").update({ skills: ["rust", "go"] }).eq("email", OWNER.email);
+    expect(await waiting()).toBe(1); // one waiting request is enough
+    await db.from("jobs").update({ state: "done" }).eq("kind", "sync_orgs");
+    await owner.from("profile").update({ skills: ["c"] }).eq("email", OWNER.email);
+    expect(await waiting()).toBe(1);
+  });
+});
+
 describe("jobs", () => {
   test("the owner can request a check but not an email", async () => {
     expect((await owner.rpc("request_job", { kind: "check_policy", repository_id: repoId })).error).toBeNull();
